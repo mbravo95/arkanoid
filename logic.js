@@ -51,6 +51,25 @@ function createState() {
   };
 }
 
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+// Desplaza la paleta dx píxeles (positivo = derecha) y la deja dentro del canvas.
+function movePaddle(state, dx) {
+  state.paddle.x = clamp(state.paddle.x + dx, 0, CONFIG.width - CONFIG.paddle.w);
+}
+
+// Velocidad de salida de la pelota tras rebotar en la paleta.
+// El ángulo se mide desde la vertical (0 = recto hacia arriba, positivo = derecha)
+// y crece con la distancia al centro de la paleta, hasta maxBounceDeg.
+// La velocidad total se mantiene en `speed`.
+function bounceVelocity(ballX, paddleCenter, paddleW, speed) {
+  const offset = clamp((ballX - paddleCenter) / (paddleW / 2), -1, 1);
+  const angle = (offset * CONFIG.ball.maxBounceDeg * Math.PI) / 180;
+  return { vx: speed * Math.sin(angle), vy: -speed * Math.cos(angle) };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CONFIG, createState };
+  module.exports = { CONFIG, createState, movePaddle, bounceVelocity };
 }
