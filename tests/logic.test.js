@@ -40,11 +40,11 @@ test('posición del primer y del último ladrillo', () => {
   const last = s.bricks[s.bricks.length - 1];
   assert.deepStrictEqual(
     { col: first.col, row: first.row, x: first.x, y: first.y, w: first.w, h: first.h },
-    { col: 0, row: 0, x: 23, y: 60, w: 70, h: 22 }
+    { col: 0, row: 0, x: 53, y: 60, w: 64, h: 32 }
   );
   assert.deepStrictEqual(
     { col: last.col, row: last.row, x: last.x, y: last.y },
-    { col: 9, row: 4, x: 707, y: 172 }
+    { col: 9, row: 4, x: 683, y: 212 }
   );
 });
 
@@ -53,7 +53,7 @@ test('estado inicial: fase, puntaje, vidas, paleta y pelota', () => {
   assert.strictEqual(s.phase, 'start');
   assert.strictEqual(s.score, 0);
   assert.strictEqual(s.lives, 3);
-  assert.strictEqual(s.paddle.x, 350);
+  assert.strictEqual(s.paddle.x, 346);
   assert.deepStrictEqual(s.ball, { x: 400, y: 552, vx: 0, vy: 0 });
 });
 
@@ -72,9 +72,9 @@ const near = (actual, expected, eps = 1e-9) =>
 test('movePaddle desplaza la paleta a izquierda y derecha', () => {
   const s = createState();
   movePaddle(s, 50);
-  assert.strictEqual(s.paddle.x, 400);
+  assert.strictEqual(s.paddle.x, 396);
   movePaddle(s, -120);
-  assert.strictEqual(s.paddle.x, 280);
+  assert.strictEqual(s.paddle.x, 276);
 });
 
 test('movePaddle no deja salir la paleta del canvas', () => {
@@ -173,7 +173,7 @@ test('isBallLost: solo cuando pasó por completo el borde inferior', () => {
 });
 
 // --- Paso 5: ladrillos, puntaje y victoria ---
-// Ladrillo [col 0, fila 0]: x 23..93, y 60..82. Ladrillo [col 0, fila 4]: y 172..194.
+// Ladrillo [col 0, fila 0]: x 53..117, y 60..92. Ladrillo [col 0, fila 4]: y 212..244.
 // Ojo: el hueco entre ladrillos (6 px) es menor que la pelota (16 px), así que las
 // posiciones de prueba se eligen para tocar un solo ladrillo (arriba de la fila 0,
 // a la izquierda de la columna 0 y debajo de la fila 4).
@@ -188,26 +188,26 @@ test('collideBricks: sin contacto no rompe nada ni suma puntos', () => {
 });
 
 test('collideBricks: golpe desde abajo rompe el ladrillo e invierte vy', () => {
-  const s = stateWithBall(58, 200, 50, -400); // bajo el ladrillo [0,4] (y 172..194), solapa 2 px
+  const s = stateWithBall(85, 250, 50, -400); // bajo el ladrillo [0,4] (y 212..244), solapa 2 px
   const hit = collideBricks(s);
   assert.strictEqual(hit, brickAt(s, 0, 4));
   assert.strictEqual(hit.alive, false);
   assert.strictEqual(s.ball.vy, 400);
   assert.strictEqual(s.ball.vx, 50);
-  assert.strictEqual(s.ball.y, 194 + CONFIG.ball.r); // expulsada fuera del ladrillo
+  assert.strictEqual(s.ball.y, 244 + CONFIG.ball.r); // expulsada fuera del ladrillo
 });
 
 test('collideBricks: golpe lateral invierte vx (menor penetración en X)', () => {
-  const s = stateWithBall(18, 71, 300, -100); // a la izquierda del ladrillo [0,0], solapa 3 px en X
+  const s = stateWithBall(48, 76, 300, -100); // a la izquierda del ladrillo [0,0], solapa 3 px en X
   collideBricks(s);
   assert.strictEqual(brickAt(s, 0, 0).alive, false);
   assert.strictEqual(s.ball.vx, -300);
   assert.strictEqual(s.ball.vy, -100);
-  assert.strictEqual(s.ball.x, 23 - CONFIG.ball.r);
+  assert.strictEqual(s.ball.x, 53 - CONFIG.ball.r);
 });
 
 test('collideBricks: golpe desde arriba invierte vy hacia arriba', () => {
-  const s = stateWithBall(58, 54, 0, 400); // sobre el ladrillo [0,0]
+  const s = stateWithBall(85, 54, 0, 400); // sobre el ladrillo [0,0]
   collideBricks(s);
   assert.strictEqual(brickAt(s, 0, 0).alive, false);
   assert.strictEqual(s.ball.vy, -400);
@@ -215,25 +215,25 @@ test('collideBricks: golpe desde arriba invierte vy hacia arriba', () => {
 });
 
 test('collideBricks: la fila superior suma 50 y la inferior suma 10', () => {
-  const top = stateWithBall(58, 54, 0, 400); // sobre [0,0]
+  const top = stateWithBall(85, 54, 0, 400); // sobre [0,0]
   collideBricks(top);
   assert.strictEqual(top.score, 50);
-  const bottom = stateWithBall(58, 200, 0, -400); // bajo [0,4]
+  const bottom = stateWithBall(85, 250, 0, -400); // bajo [0,4]
   collideBricks(bottom);
   assert.strictEqual(bottom.score, 10);
 });
 
 test('collideBricks: un ladrillo roto no vuelve a colisionar', () => {
-  const s = stateWithBall(58, 54, 0, 400);
+  const s = stateWithBall(85, 54, 0, 400);
   collideBricks(s);
-  s.ball = { x: 58, y: 54, vx: 0, vy: 400 }; // mismo lugar, ladrillo ya roto
+  s.ball = { x: 85, y: 54, vx: 0, vy: 400 }; // mismo lugar, ladrillo ya roto
   assert.strictEqual(collideBricks(s), null);
   assert.strictEqual(s.score, 50);
   assert.strictEqual(s.ball.vy, 400);
 });
 
 test('collideBricks: resuelve un solo ladrillo por paso aunque toque dos', () => {
-  const s = stateWithBall(96, 71, -300, 0); // en el hueco entre [0,0] y [1,0]
+  const s = stateWithBall(120, 76, -300, 0); // en el hueco entre [0,0] y [1,0]
   assert.ok(ballTouchesBrick(s.ball, brickAt(s, 0, 0)));
   assert.ok(ballTouchesBrick(s.ball, brickAt(s, 1, 0)));
   collideBricks(s);
@@ -333,7 +333,7 @@ test('step: rebota en la paleta según el punto de impacto', () => {
 });
 
 test('step: la pelota que ya pasó de largo la paleta no rebota', () => {
-  const s = playingState(100, 548, 0, 420); // lejos de la paleta (350..450)
+  const s = playingState(100, 548, 0, 420); // lejos de la paleta (346..454)
   step(s, 1 / 60);
   assert.strictEqual(s.ball.vy, 420);
 });
@@ -346,7 +346,7 @@ test('step: rebota en paredes y techo', () => {
 });
 
 test('step: romper un ladrillo suma puntos y sigue en playing', () => {
-  const s = playingState(58, 54, 0, 400); // sobre el ladrillo [0,0]
+  const s = playingState(85, 54, 0, 400); // sobre el ladrillo [0,0]
   step(s, 1 / 60);
   assert.strictEqual(s.score, 50);
   assert.strictEqual(s.phase, 'playing');
@@ -372,7 +372,7 @@ test('step: la tercera pérdida pasa a lost', () => {
 });
 
 test('step: romper el último ladrillo pasa a won', () => {
-  const s = playingState(58, 200, 0, -400); // bajo el ladrillo [0,4]
+  const s = playingState(85, 250, 0, -400); // bajo el ladrillo [0,4]
   s.bricks.forEach((b) => { if (!(b.col === 0 && b.row === 4)) b.alive = false; });
   step(s, 1 / 60);
   assert.strictEqual(s.phase, 'won');

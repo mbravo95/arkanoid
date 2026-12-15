@@ -6,9 +6,10 @@
 
 const CONFIG = {
   width: 800, height: 600,
-  paddle: { w: 100, h: 14, y: 560, speed: 600 },
+  paddle: { w: 108, h: 28, y: 560, speed: 600 }, // sprite de 54×14 a escala 2×
   ball: { r: 8, speed: 420, launchAngleDeg: 15, maxBounceDeg: 60 },
-  bricks: { cols: 10, rows: 5, w: 70, h: 22, gap: 6, offsetX: 23, offsetTop: 60 },
+  // Ladrillo de 64×32 (sprite de 32×16 a escala 2×). 10×64 + 9×6 = 694 px, centrados: (800 − 694) / 2 = 53.
+  bricks: { cols: 10, rows: 5, w: 64, h: 32, gap: 6, offsetX: 53, offsetTop: 60 },
   rowPoints: [50, 40, 30, 20, 10], // fila 0 (arriba) a fila 4
   lives: 3,
   maxDt: 1 / 30, // tope del paso de tiempo para evitar que la pelota atraviese ladrillos
