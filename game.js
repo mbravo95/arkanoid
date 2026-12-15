@@ -10,7 +10,19 @@ const COLORS = {
   ball: '#ffd166',
   // Una por fila, de arriba (fila 0) a abajo (fila 4).
   rows: ['#ef476f', '#f78c6b', '#ffd166', '#06d6a0', '#118ab2'],
+  text: '#e8eaf0',
+  textDim: '#aab0c4',
+  overlay: 'rgba(18, 20, 28, 0.78)',
 };
+
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+// --- Estado ---
+
+let state = createState();
+
+// Récord de la sesión. El Paso 10 lo conecta con localStorage.
+let highScore = 0;
 
 // --- Dibujo ---
 
@@ -19,37 +31,87 @@ function drawBackground() {
   ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
 }
 
-function drawBricks(state) {
-  for (const b of state.bricks) {
+function drawBricks(s) {
+  for (const b of s.bricks) {
     if (!b.alive) continue;
     ctx.fillStyle = COLORS.rows[b.row];
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
 }
 
-function drawPaddle(state) {
+function drawPaddle(s) {
   const { w, h, y } = CONFIG.paddle;
   ctx.fillStyle = COLORS.paddle;
-  ctx.fillRect(state.paddle.x, y, w, h);
+  ctx.fillRect(s.paddle.x, y, w, h);
 }
 
-function drawBall(state) {
+function drawBall(s) {
   ctx.fillStyle = COLORS.ball;
   ctx.beginPath();
-  ctx.arc(state.ball.x, state.ball.y, CONFIG.ball.r, 0, Math.PI * 2);
+  ctx.arc(s.ball.x, s.ball.y, CONFIG.ball.r, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function render(state) {
-  drawBackground();
-  drawBricks(state);
-  drawPaddle(state);
-  drawBall(state);
+function drawText(text, x, y, { size = 20, weight = 400, color = COLORS.text, align = 'center' } = {}) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
 }
 
-// --- Estado y entrada ---
+function drawHud(s) {
+  drawText(`Puntaje: ${s.score}`, 20, 30, { align: 'left' });
+  drawText(`Vidas: ${s.lives}`, CONFIG.width / 2, 30);
+  drawText(`Récord: ${highScore}`, CONFIG.width - 20, 30, { align: 'right' });
+}
 
-const state = createState();
+// Capa oscura con un título y líneas de ayuda debajo.
+function drawOverlay(title, lines) {
+  ctx.fillStyle = COLORS.overlay;
+  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+  const cy = CONFIG.height / 2;
+  drawText(title, CONFIG.width / 2, cy - 40, { size: 56, weight: 700 });
+  lines.forEach((line, i) => {
+    drawText(line, CONFIG.width / 2, cy + 20 + i * 32, { color: COLORS.textDim });
+  });
+}
+
+function drawPhaseScreen(s) {
+  switch (s.phase) {
+    case 'start':
+      drawOverlay('Brick Bounce', [
+        'Espacio o clic para empezar',
+        'Mover: ← → / A D / mouse   ·   P: pausa',
+      ]);
+      break;
+    case 'ready':
+      drawText('Espacio o clic para lanzar', CONFIG.width / 2, 430, { color: COLORS.textDim });
+      break;
+    case 'paused':
+      drawOverlay('Pausa', ['P para continuar']);
+      break;
+    case 'won':
+      drawOverlay('¡Ganaste!', [`Puntaje: ${s.score}`, 'Espacio o Enter para jugar de nuevo']);
+      break;
+    case 'lost':
+      drawOverlay('Fin del juego', [`Puntaje: ${s.score}`, 'Espacio o Enter para jugar de nuevo']);
+      break;
+    default:
+      break;
+  }
+}
+
+function render(s) {
+  drawBackground();
+  drawBricks(s);
+  drawPaddle(s);
+  drawBall(s);
+  drawHud(s);
+  drawPhaseScreen(s);
+}
+
+// --- Entrada ---
 
 // Teclas de movimiento que están apretadas ahora mismo (por event.code,
 // así funciona igual con cualquier distribución de teclado).
@@ -57,13 +119,35 @@ const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const heldKeys = new Set();
 
+// En pausa y en las pantallas finales la paleta no se mueve.
+function paddleCanMove() {
+  return state.phase === 'start' || state.phase === 'ready' || state.phase === 'playing';
+}
+
+function isFinished() {
+  return state.phase === 'won' || state.phase === 'lost';
+}
+
+function togglePause() {
+  if (state.phase === 'playing') state.phase = 'paused';
+  else if (state.phase === 'paused') state.phase = 'playing';
+}
+
 window.addEventListener('keydown', (event) => {
   if (LEFT_KEYS.includes(event.code) || RIGHT_KEYS.includes(event.code)) {
     heldKeys.add(event.code);
     event.preventDefault();
-  } else if (event.code === 'Space') {
+    return;
+  }
+  if (event.repeat) return; // un keydown repetido no dispara acciones de fase
+  if (event.code === 'Space') {
     event.preventDefault(); // evita que la página haga scroll
-    if (!event.repeat) launch(state);
+    if (isFinished()) state = restart();
+    else launch(state);
+  } else if (event.code === 'Enter') {
+    if (isFinished()) state = restart();
+  } else if (event.code === 'KeyP') {
+    togglePause();
   }
 });
 
@@ -77,6 +161,7 @@ window.addEventListener('blur', () => heldKeys.clear());
 // El centro de la paleta sigue la X del cursor. El canvas puede estar escalado
 // por CSS, así que se convierte de píxeles de pantalla a píxeles del canvas.
 canvas.addEventListener('mousemove', (event) => {
+  if (!paddleCanMove()) return;
   const rect = canvas.getBoundingClientRect();
   const mouseX = (event.clientX - rect.left) * (CONFIG.width / rect.width);
   movePaddle(state, mouseX - CONFIG.paddle.w / 2 - state.paddle.x);
@@ -99,7 +184,9 @@ function frame(now) {
   const dt = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, CONFIG.maxDt);
   lastTime = now;
 
-  movePaddle(state, keyboardDirection() * CONFIG.paddle.speed * dt);
+  if (paddleCanMove()) {
+    movePaddle(state, keyboardDirection() * CONFIG.paddle.speed * dt);
+  }
   step(state, dt);
   render(state);
 
