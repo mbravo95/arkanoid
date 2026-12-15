@@ -4,6 +4,7 @@
 const assert = require('node:assert');
 const {
   CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
+  ballTouchesBrick, collideBricks, hasWon,
 } = require('../logic.js');
 
 let passed = 0;
@@ -168,6 +169,85 @@ test('isBallLost: solo cuando pasó por completo el borde inferior', () => {
   assert.strictEqual(isBallLost(stateWithBall(400, 600, 0, 420)), false); // aún se ve
   assert.strictEqual(isBallLost(stateWithBall(400, 608, 0, 420)), false); // justo en el borde
   assert.strictEqual(isBallLost(stateWithBall(400, 609, 0, 420)), true);
+});
+
+// --- Paso 5: ladrillos, puntaje y victoria ---
+// Ladrillo [col 0, fila 0]: x 23..93, y 60..82. Ladrillo [col 0, fila 4]: y 172..194.
+// Ojo: el hueco entre ladrillos (6 px) es menor que la pelota (16 px), así que las
+// posiciones de prueba se eligen para tocar un solo ladrillo (arriba de la fila 0,
+// a la izquierda de la columna 0 y debajo de la fila 4).
+
+const brickAt = (s, col, row) => s.bricks.find((b) => b.col === col && b.row === row);
+
+test('collideBricks: sin contacto no rompe nada ni suma puntos', () => {
+  const s = stateWithBall(400, 400, 0, -420);
+  assert.strictEqual(collideBricks(s), null);
+  assert.strictEqual(s.score, 0);
+  assert.ok(s.bricks.every((b) => b.alive));
+});
+
+test('collideBricks: golpe desde abajo rompe el ladrillo e invierte vy', () => {
+  const s = stateWithBall(58, 200, 50, -400); // bajo el ladrillo [0,4] (y 172..194), solapa 2 px
+  const hit = collideBricks(s);
+  assert.strictEqual(hit, brickAt(s, 0, 4));
+  assert.strictEqual(hit.alive, false);
+  assert.strictEqual(s.ball.vy, 400);
+  assert.strictEqual(s.ball.vx, 50);
+  assert.strictEqual(s.ball.y, 194 + CONFIG.ball.r); // expulsada fuera del ladrillo
+});
+
+test('collideBricks: golpe lateral invierte vx (menor penetración en X)', () => {
+  const s = stateWithBall(18, 71, 300, -100); // a la izquierda del ladrillo [0,0], solapa 3 px en X
+  collideBricks(s);
+  assert.strictEqual(brickAt(s, 0, 0).alive, false);
+  assert.strictEqual(s.ball.vx, -300);
+  assert.strictEqual(s.ball.vy, -100);
+  assert.strictEqual(s.ball.x, 23 - CONFIG.ball.r);
+});
+
+test('collideBricks: golpe desde arriba invierte vy hacia arriba', () => {
+  const s = stateWithBall(58, 54, 0, 400); // sobre el ladrillo [0,0]
+  collideBricks(s);
+  assert.strictEqual(brickAt(s, 0, 0).alive, false);
+  assert.strictEqual(s.ball.vy, -400);
+  assert.strictEqual(s.ball.y, 60 - CONFIG.ball.r);
+});
+
+test('collideBricks: la fila superior suma 50 y la inferior suma 10', () => {
+  const top = stateWithBall(58, 54, 0, 400); // sobre [0,0]
+  collideBricks(top);
+  assert.strictEqual(top.score, 50);
+  const bottom = stateWithBall(58, 200, 0, -400); // bajo [0,4]
+  collideBricks(bottom);
+  assert.strictEqual(bottom.score, 10);
+});
+
+test('collideBricks: un ladrillo roto no vuelve a colisionar', () => {
+  const s = stateWithBall(58, 54, 0, 400);
+  collideBricks(s);
+  s.ball = { x: 58, y: 54, vx: 0, vy: 400 }; // mismo lugar, ladrillo ya roto
+  assert.strictEqual(collideBricks(s), null);
+  assert.strictEqual(s.score, 50);
+  assert.strictEqual(s.ball.vy, 400);
+});
+
+test('collideBricks: resuelve un solo ladrillo por paso aunque toque dos', () => {
+  const s = stateWithBall(96, 71, -300, 0); // en el hueco entre [0,0] y [1,0]
+  assert.ok(ballTouchesBrick(s.ball, brickAt(s, 0, 0)));
+  assert.ok(ballTouchesBrick(s.ball, brickAt(s, 1, 0)));
+  collideBricks(s);
+  const broken = s.bricks.filter((b) => !b.alive);
+  assert.strictEqual(broken.length, 1);
+  assert.strictEqual(s.score, 50);
+});
+
+test('hasWon: falso con ladrillos vivos, verdadero al romper los 50', () => {
+  const s = createState();
+  assert.strictEqual(hasWon(s), false);
+  s.bricks.forEach((b) => { b.alive = false; });
+  assert.strictEqual(hasWon(s), true);
+  s.bricks[17].alive = true;
+  assert.strictEqual(hasWon(s), false);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

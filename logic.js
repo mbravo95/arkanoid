@@ -95,6 +95,63 @@ function isBallLost(state) {
   return state.ball.y - CONFIG.ball.r > CONFIG.height;
 }
 
+// ¿La pelota (círculo) toca el ladrillo (rectángulo)?
+function ballTouchesBrick(ball, brick) {
+  const cx = clamp(ball.x, brick.x, brick.x + brick.w);
+  const cy = clamp(ball.y, brick.y, brick.y + brick.h);
+  const dx = ball.x - cx;
+  const dy = ball.y - cy;
+  return dx * dx + dy * dy < CONFIG.ball.r * CONFIG.ball.r;
+}
+
+// Colisión pelota-ladrillo. Resuelve UN solo ladrillo por paso (el primero que
+// toque, en orden de la grilla). El ladrillo desaparece, suma los puntos de su
+// fila y la pelota rebota invirtiendo la componente de menor penetración.
+// Devuelve el ladrillo roto, o null si no hubo choque.
+function collideBricks(state) {
+  const ball = state.ball;
+  const r = CONFIG.ball.r;
+  const brick = state.bricks.find((b) => b.alive && ballTouchesBrick(ball, b));
+  if (!brick) return null;
+
+  brick.alive = false;
+  state.score += brick.points;
+
+  // Penetración en cada eje: cuánto se metió la pelota (como caja) en el ladrillo.
+  const fromLeft = ball.x + r - brick.x;
+  const fromRight = brick.x + brick.w - (ball.x - r);
+  const fromTop = ball.y + r - brick.y;
+  const fromBottom = brick.y + brick.h - (ball.y - r);
+  const overlapX = Math.min(fromLeft, fromRight);
+  const overlapY = Math.min(fromTop, fromBottom);
+
+  if (overlapX < overlapY) {
+    // Choque lateral: la pelota sale por el lado en el que estaba su centro.
+    if (fromLeft < fromRight) {
+      ball.x = brick.x - r;
+      ball.vx = -Math.abs(ball.vx);
+    } else {
+      ball.x = brick.x + brick.w + r;
+      ball.vx = Math.abs(ball.vx);
+    }
+  } else if (fromTop < fromBottom) {
+    ball.y = brick.y - r;
+    ball.vy = -Math.abs(ball.vy);
+  } else {
+    ball.y = brick.y + brick.h + r;
+    ball.vy = Math.abs(ball.vy);
+  }
+  return brick;
+}
+
+// Victoria: no queda ningún ladrillo vivo.
+function hasWon(state) {
+  return state.bricks.every((b) => !b.alive);
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost };
+  module.exports = {
+    CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
+    ballTouchesBrick, collideBricks, hasWon,
+  };
 }
