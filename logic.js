@@ -1,0 +1,56 @@
+// logic.js — constantes, estado y reglas puras (sin DOM).
+// Se carga como script clásico en el navegador y con require() en Node.
+//
+// Convenciones: origen arriba a la izquierda, Y crece hacia abajo,
+// unidades en píxeles del canvas (800x600) y segundos, velocidades en px/s.
+
+const CONFIG = {
+  width: 800, height: 600,
+  paddle: { w: 100, h: 14, y: 560, speed: 600 },
+  ball: { r: 8, speed: 420, launchAngleDeg: 15, maxBounceDeg: 60 },
+  bricks: { cols: 10, rows: 5, w: 70, h: 22, gap: 6, offsetX: 23, offsetTop: 60 },
+  rowPoints: [50, 40, 30, 20, 10], // fila 0 (arriba) a fila 4
+  lives: 3,
+  maxDt: 1 / 30, // tope del paso de tiempo para evitar que la pelota atraviese ladrillos
+};
+
+function createBricks() {
+  const { cols, rows, w, h, gap, offsetX, offsetTop } = CONFIG.bricks;
+  const bricks = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      bricks.push({
+        col,
+        row,
+        x: offsetX + col * (w + gap),
+        y: offsetTop + row * (h + gap),
+        w,
+        h,
+        alive: true,
+        points: CONFIG.rowPoints[row],
+      });
+    }
+  }
+  return bricks;
+}
+
+function createState() {
+  const paddleX = (CONFIG.width - CONFIG.paddle.w) / 2;
+  return {
+    phase: 'start', // 'start' | 'ready' | 'playing' | 'paused' | 'won' | 'lost'
+    score: 0,
+    lives: CONFIG.lives,
+    paddle: { x: paddleX },
+    ball: {
+      x: paddleX + CONFIG.paddle.w / 2,
+      y: CONFIG.paddle.y - CONFIG.ball.r,
+      vx: 0,
+      vy: 0,
+    },
+    bricks: createBricks(),
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { CONFIG, createState };
+}
