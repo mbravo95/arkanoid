@@ -11,6 +11,8 @@ const CONFIG = {
   // Ladrillo de 64×32 (sprite de 32×16 a escala 2×). 10×64 + 9×6 = 694 px, centrados: (800 − 694) / 2 = 53.
   bricks: { cols: 10, rows: 5, w: 64, h: 32, gap: 6, offsetX: 53, offsetTop: 60 },
   rowPoints: [50, 40, 30, 20, 10], // fila 0 (arriba) a fila 4
+  // Efecto de destrucción de un ladrillo: recorre `frames` cuadros de la hoja en `duration` s.
+  effects: { duration: 0.4, frames: 6 },
   lives: 3,
   maxDt: 1 / 30, // tope del paso de tiempo para evitar que la pelota atraviese ladrillos
 };
@@ -49,6 +51,7 @@ function createState() {
       vy: 0,
     },
     bricks: createBricks(),
+    effects: [], // efectos de destrucción en curso: { row, x, y, age }
   };
 }
 
@@ -150,6 +153,24 @@ function hasWon(state) {
   return state.bricks.every((b) => !b.alive);
 }
 
+// Efecto de destrucción de un ladrillo roto: queda en su posición, con edad 0.
+// No guarda tamaño: se dibuja del mismo tamaño que el ladrillo.
+function createBrickEffect(brick) {
+  return { row: brick.row, x: brick.x, y: brick.y, age: 0 };
+}
+
+// Envejece los efectos dt segundos y elimina los terminados (age >= duration).
+function updateEffects(state, dt) {
+  for (const effect of state.effects) effect.age += dt;
+  state.effects = state.effects.filter((e) => e.age < CONFIG.effects.duration);
+}
+
+// Cuadro de la animación (0 a frames - 1) según la edad del efecto.
+function effectFrame(effect) {
+  const { duration, frames } = CONFIG.effects;
+  return Math.min(frames - 1, Math.floor((effect.age / duration) * frames));
+}
+
 // Pega la pelota al centro de la paleta, quieta (fases start y ready).
 function attachBall(state) {
   state.ball.x = state.paddle.x + CONFIG.paddle.w / 2;
@@ -240,5 +261,6 @@ if (typeof module !== 'undefined' && module.exports) {
     CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
     ballTouchesBrick, collideBricks, hasWon, attachBall, collidePaddle,
     launch, restart, step, parseHighScore, updateHighScore,
+    createBrickEffect, updateEffects, effectFrame,
   };
 }

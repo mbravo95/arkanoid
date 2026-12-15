@@ -6,6 +6,7 @@ const {
   CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
   ballTouchesBrick, collideBricks, hasWon, launch, restart, step,
   parseHighScore, updateHighScore,
+  createBrickEffect, updateEffects, effectFrame,
 } = require('../logic.js');
 
 let passed = 0;
@@ -424,6 +425,61 @@ test('updateHighScore: solo sube cuando el puntaje supera al récord', () => {
   assert.strictEqual(updateHighScore(100, 50), 100);
   assert.strictEqual(updateHighScore(0, 0), 0);
   assert.strictEqual(updateHighScore(0, 10), 10);
+});
+
+
+// --- SPEC 02, paso 2: efectos de destrucción ---
+
+test('efectos: el estado inicial y restart() empiezan sin efectos', () => {
+  assert.deepStrictEqual(createState().effects, []);
+  assert.deepStrictEqual(restart().effects, []);
+});
+
+test('efectos: cada estado tiene su propia lista', () => {
+  const a = createState();
+  const b = createState();
+  a.effects.push({ row: 0, x: 0, y: 0, age: 0 });
+  assert.strictEqual(b.effects.length, 0);
+});
+
+test('createBrickEffect: copia fila y posición del ladrillo y empieza con edad 0', () => {
+  const brick = createState().bricks.find((b) => b.col === 3 && b.row === 2);
+  assert.deepStrictEqual(createBrickEffect(brick), { row: 2, x: brick.x, y: brick.y, age: 0 });
+});
+
+test('updateEffects: suma dt a la edad de cada efecto', () => {
+  const s = createState();
+  s.effects.push({ row: 0, x: 53, y: 60, age: 0 }, { row: 1, x: 123, y: 98, age: 0.1 });
+  updateEffects(s, 0.05);
+  near(s.effects[0].age, 0.05);
+  near(s.effects[1].age, 0.15);
+});
+
+test('updateEffects: elimina el efecto al llegar a la duración y conserva los demás', () => {
+  const s = createState();
+  s.effects.push({ row: 0, x: 53, y: 60, age: 0.39 }, { row: 1, x: 123, y: 98, age: 0.1 });
+  updateEffects(s, 0.005);
+  assert.strictEqual(s.effects.length, 2); // 0.395 < 0.4
+  updateEffects(s, 0.005);
+  assert.strictEqual(s.effects.length, 1); // 0.4 se elimina
+  assert.strictEqual(s.effects[0].row, 1);
+});
+
+test('updateEffects: sin efectos no hace nada', () => {
+  const s = createState();
+  updateEffects(s, 0.1);
+  assert.deepStrictEqual(s.effects, []);
+});
+
+test('effectFrame: recorre los 6 cuadros en orden y nunca pasa de 5', () => {
+  const frameAt = (age) => effectFrame({ row: 0, x: 0, y: 0, age });
+  assert.strictEqual(frameAt(0), 0);
+  assert.strictEqual(frameAt(0.39), 5);
+  assert.strictEqual(frameAt(5), 5);
+  // Cada cuadro dura 0,4 / 6 s: tomamos la mitad de cada tramo.
+  const step6 = CONFIG.effects.duration / CONFIG.effects.frames;
+  const seen = [0, 1, 2, 3, 4, 5].map((i) => frameAt((i + 0.5) * step6));
+  assert.deepStrictEqual(seen, [0, 1, 2, 3, 4, 5]);
 });
 
 console.log(`\n${passed} pruebas pasaron`);
