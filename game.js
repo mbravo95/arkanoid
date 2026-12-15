@@ -12,6 +12,8 @@ const COLORS = {
   rows: ['#ef476f', '#f78c6b', '#ffd166', '#06d6a0', '#118ab2'],
 };
 
+// --- Dibujo ---
+
 function drawBackground() {
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
@@ -45,6 +47,63 @@ function render(state) {
   drawBall(state);
 }
 
-// Paso 7: solo se dibuja el estado inicial (sin bucle ni entrada todavía).
+// --- Estado y entrada ---
+
 const state = createState();
-render(state);
+
+// Teclas de movimiento que están apretadas ahora mismo (por event.code,
+// así funciona igual con cualquier distribución de teclado).
+const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
+const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
+const heldKeys = new Set();
+
+window.addEventListener('keydown', (event) => {
+  if (LEFT_KEYS.includes(event.code) || RIGHT_KEYS.includes(event.code)) {
+    heldKeys.add(event.code);
+    event.preventDefault();
+  } else if (event.code === 'Space') {
+    event.preventDefault(); // evita que la página haga scroll
+    if (!event.repeat) launch(state);
+  }
+});
+
+window.addEventListener('keyup', (event) => {
+  heldKeys.delete(event.code);
+});
+
+// Si la ventana pierde el foco con una tecla apretada, no llega el keyup.
+window.addEventListener('blur', () => heldKeys.clear());
+
+// El centro de la paleta sigue la X del cursor. El canvas puede estar escalado
+// por CSS, así que se convierte de píxeles de pantalla a píxeles del canvas.
+canvas.addEventListener('mousemove', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = (event.clientX - rect.left) * (CONFIG.width / rect.width);
+  movePaddle(state, mouseX - CONFIG.paddle.w / 2 - state.paddle.x);
+});
+
+canvas.addEventListener('click', () => launch(state));
+
+// --- Bucle ---
+
+function keyboardDirection() {
+  const left = LEFT_KEYS.some((code) => heldKeys.has(code));
+  const right = RIGHT_KEYS.some((code) => heldKeys.has(code));
+  return (right ? 1 : 0) - (left ? 1 : 0);
+}
+
+let lastTime = null;
+
+function frame(now) {
+  // Primer cuadro: sin tiempo previo. Cuadros muy largos (pestaña oculta) se recortan.
+  const dt = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, CONFIG.maxDt);
+  lastTime = now;
+
+  movePaddle(state, keyboardDirection() * CONFIG.paddle.speed * dt);
+  step(state, dt);
+  render(state);
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
