@@ -21,8 +21,39 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 let state = createState();
 
-// Récord de la sesión. El Paso 10 lo conecta con localStorage.
-let highScore = 0;
+// --- Récord ---
+// Vive en memoria (highScore) y se persiste en localStorage cuando se puede.
+// En modo privado o con el almacenamiento bloqueado, acceder a localStorage
+// lanza un error: se ignora y el récord vale solo mientras la página esté abierta.
+
+const HIGHSCORE_KEY = 'brickbounce:highscore:v1';
+
+function loadHighScore() {
+  try {
+    return parseHighScore(window.localStorage.getItem(HIGHSCORE_KEY));
+  } catch (error) {
+    return 0;
+  }
+}
+
+function saveHighScore(value) {
+  try {
+    window.localStorage.setItem(HIGHSCORE_KEY, String(value));
+  } catch (error) {
+    // Sin persistencia: el valor en memoria sigue funcionando.
+  }
+}
+
+let highScore = loadHighScore();
+
+// Al entrar en 'won' o 'lost', si el puntaje supera al récord, se actualiza y se guarda.
+function registerFinalScore(finalScore) {
+  const updated = updateHighScore(highScore, finalScore);
+  if (updated > highScore) {
+    highScore = updated;
+    saveHighScore(highScore);
+  }
+}
 
 // --- Dibujo ---
 
@@ -187,7 +218,9 @@ function frame(now) {
   if (paddleCanMove()) {
     movePaddle(state, keyboardDirection() * CONFIG.paddle.speed * dt);
   }
+  const phaseBefore = state.phase;
   step(state, dt);
+  if (phaseBefore !== state.phase && isFinished()) registerFinalScore(state.score);
   render(state);
 
   requestAnimationFrame(frame);

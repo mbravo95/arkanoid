@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const {
   CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
   ballTouchesBrick, collideBricks, hasWon, launch, restart, step,
+  parseHighScore, updateHighScore,
 } = require('../logic.js');
 
 let passed = 0;
@@ -400,6 +401,29 @@ test('partida completa simulada: la pelota lanzada rebota sin romper reglas', ()
   }
   assert.ok(s.score > 0, 'rompió al menos un ladrillo en 10 s');
   assert.strictEqual(s.phase, 'playing');
+});
+
+// --- Paso 10: récord ---
+
+test('parseHighScore: lee enteros guardados como texto', () => {
+  assert.strictEqual(parseHighScore('120'), 120);
+  assert.strictEqual(parseHighScore('0'), 0);
+  assert.strictEqual(parseHighScore('007'), 7);
+});
+
+test('parseHighScore: valores faltantes o inválidos dan 0', () => {
+  for (const raw of [null, undefined, '', ' ', 'abc', '-5', '12.5', '1e3', ' 40', '40 ', 120, {}, NaN]) {
+    assert.strictEqual(parseHighScore(raw), 0, `raw=${String(raw)}`);
+  }
+  assert.strictEqual(parseHighScore('99999999999999999999'), 0); // no es entero seguro
+});
+
+test('updateHighScore: solo sube cuando el puntaje supera al récord', () => {
+  assert.strictEqual(updateHighScore(100, 150), 150);
+  assert.strictEqual(updateHighScore(100, 100), 100);
+  assert.strictEqual(updateHighScore(100, 50), 100);
+  assert.strictEqual(updateHighScore(0, 0), 0);
+  assert.strictEqual(updateHighScore(0, 10), 10);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

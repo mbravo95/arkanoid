@@ -221,10 +221,23 @@ function step(state, dt) {
   }
 }
 
+// Récord guardado: el valor crudo de localStorage es un entero en texto.
+// Si falta, no es texto o no es un entero válido, el récord es 0.
+function parseHighScore(raw) {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return 0;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : 0;
+}
+
+// El récord solo sube: devuelve el mayor entre el récord actual y el puntaje.
+function updateHighScore(current, score) {
+  return score > current ? score : current;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
     ballTouchesBrick, collideBricks, hasWon, attachBall, collidePaddle,
-    launch, restart, step,
+    launch, restart, step, parseHighScore, updateHighScore,
   };
 }

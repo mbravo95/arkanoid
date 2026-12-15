@@ -1,6 +1,6 @@
 # SPEC 01 — MVP jugable de Brick Bounce
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** Ninguna
 > **Date:** 2026-12-14
 > **Objective:** Construir "Brick Bounce", un juego original de romper ladrillos con un nivel, 3 vidas, puntaje y récord, jugable en el navegador con HTML, CSS y JavaScript sin dependencias.
