@@ -215,20 +215,32 @@ function restart() {
 
 // Avanza la simulación dt segundos. Solo se mueve la pelota en 'playing';
 // en 'start' y 'ready' la pelota acompaña a la paleta; en el resto no pasa nada.
+// Los efectos de destrucción envejecen en 'ready', 'playing', 'won' y 'lost',
+// y quedan congelados en 'paused'.
 function step(state, dt) {
-  if (state.phase === 'start' || state.phase === 'ready') {
+  const t = Math.min(dt, CONFIG.maxDt);
+  if (state.phase === 'start') {
+    attachBall(state);
+    return;
+  }
+  if (state.phase === 'paused') return;
+
+  // Primero se envejecen los efectos existentes: uno nuevo nace con edad 0 y
+  // se ve su primer cuadro completo.
+  updateEffects(state, t);
+  if (state.phase === 'ready') {
     attachBall(state);
     return;
   }
   if (state.phase !== 'playing') return;
 
-  const t = Math.min(dt, CONFIG.maxDt);
   state.ball.x += state.ball.vx * t;
   state.ball.y += state.ball.vy * t;
 
   bounceWalls(state);
   collidePaddle(state);
-  collideBricks(state);
+  const broken = collideBricks(state);
+  if (broken) state.effects.push(createBrickEffect(broken));
 
   if (hasWon(state)) {
     state.phase = 'won';

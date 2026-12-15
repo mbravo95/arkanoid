@@ -482,4 +482,114 @@ test('effectFrame: recorre los 6 cuadros en orden y nunca pasa de 5', () => {
   assert.deepStrictEqual(seen, [0, 1, 2, 3, 4, 5]);
 });
 
+// --- SPEC 02, paso 3: efectos conectados a step ---
+
+test('step: romper un ladrillo crea su efecto con edad 0 en su posición', () => {
+  const s = playingState(85, 54, 0, 400); // sobre el ladrillo [0,0]
+  step(s, 1 / 60);
+  assert.deepStrictEqual(s.effects, [{ row: 0, x: 53, y: 60, age: 0 }]);
+});
+
+test('step: sin romper ladrillos no se crean efectos', () => {
+  const s = playingState(400, 300, 0, -300);
+  step(s, 1 / 60);
+  assert.deepStrictEqual(s.effects, []);
+});
+
+test('step: romper un ladrillo no cambia puntaje ni fase respecto de SPEC 01', () => {
+  const s = playingState(85, 54, 0, 400);
+  step(s, 1 / 60);
+  assert.strictEqual(s.score, 50);
+  assert.strictEqual(s.phase, 'playing');
+  assert.strictEqual(s.bricks.filter((b) => !b.alive).length, 1);
+});
+
+test('step en playing: los efectos existentes envejecen dt', () => {
+  const s = playingState(400, 300, 0, -300);
+  s.effects.push({ row: 2, x: 193, y: 136, age: 0.1 });
+  step(s, 0.02);
+  near(s.effects[0].age, 0.12);
+});
+
+test('step: el efecto envejece con el dt limitado a maxDt', () => {
+  const s = playingState(400, 300, 0, -300);
+  s.effects.push({ row: 2, x: 193, y: 136, age: 0 });
+  step(s, 1);
+  near(s.effects[0].age, CONFIG.maxDt);
+});
+
+test('step: en paused los efectos quedan congelados', () => {
+  const s = playingState(400, 300, 0, -300);
+  s.effects.push({ row: 0, x: 53, y: 60, age: 0.1 });
+  s.phase = 'paused';
+  step(s, 1 / 60);
+  step(s, 1 / 60);
+  assert.deepStrictEqual(s.effects, [{ row: 0, x: 53, y: 60, age: 0.1 }]);
+});
+
+test('step: al reanudar tras la pausa los efectos continúan', () => {
+  const s = playingState(400, 300, 0, -300);
+  s.effects.push({ row: 0, x: 53, y: 60, age: 0.1 });
+  s.phase = 'paused';
+  step(s, 1 / 60);
+  s.phase = 'playing';
+  step(s, 0.02);
+  near(s.effects[0].age, 0.12);
+});
+
+test('step: en ready los efectos siguen y se eliminan a los 0,4 s', () => {
+  const s = restart();
+  s.effects.push({ row: 0, x: 53, y: 60, age: 0.3 });
+  step(s, 0.02);
+  assert.strictEqual(s.phase, 'ready');
+  near(s.effects[0].age, 0.32);
+  for (let i = 0; i < 10; i++) step(s, 0.02);
+  assert.deepStrictEqual(s.effects, []);
+});
+
+test('step: perder la pelota justo tras romper un ladrillo deja terminar el efecto en ready', () => {
+  const s = playingState(85, 54, 0, 400);
+  step(s, 1 / 60); // rompe [0,0]
+  assert.strictEqual(s.effects.length, 1);
+  s.ball = { x: 600, y: 610, vx: 0, vy: 420 };
+  step(s, 1 / 60); // pierde la pelota
+  assert.strictEqual(s.phase, 'ready');
+  assert.strictEqual(s.effects.length, 1);
+  const before = s.effects[0].age;
+  step(s, 1 / 60);
+  assert.ok(s.effects[0].age > before);
+});
+
+test('step: romper el último ladrillo deja won con el efecto en curso, que sigue envejeciendo', () => {
+  const s = playingState(85, 250, 0, -400); // bajo el ladrillo [0,4]
+  s.bricks.forEach((b) => { if (!(b.col === 0 && b.row === 4)) b.alive = false; });
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'won');
+  assert.deepStrictEqual(s.effects, [{ row: 4, x: 53, y: 212, age: 0 }]);
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'won');
+  assert.ok(s.effects[0].age > 0);
+});
+
+test('step: en lost los efectos siguen envejeciendo', () => {
+  const s = createState();
+  s.phase = 'lost';
+  s.effects.push({ row: 1, x: 123, y: 98, age: 0.1 });
+  step(s, 0.02);
+  near(s.effects[0].age, 0.12);
+});
+
+test('step: en start no hay efectos y no se crean', () => {
+  const s = createState();
+  step(s, 1 / 60);
+  assert.deepStrictEqual(s.effects, []);
+});
+
+test('restart: borra los efectos de la partida anterior', () => {
+  const s = playingState(85, 54, 0, 400);
+  step(s, 1 / 60);
+  assert.strictEqual(s.effects.length, 1);
+  assert.deepStrictEqual(restart().effects, []);
+});
+
 console.log(`\n${passed} pruebas pasaron`);
