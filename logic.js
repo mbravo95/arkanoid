@@ -149,9 +149,82 @@ function hasWon(state) {
   return state.bricks.every((b) => !b.alive);
 }
 
+// Pega la pelota al centro de la paleta, quieta (fases start y ready).
+function attachBall(state) {
+  state.ball.x = state.paddle.x + CONFIG.paddle.w / 2;
+  state.ball.y = CONFIG.paddle.y - CONFIG.ball.r;
+  state.ball.vx = 0;
+  state.ball.vy = 0;
+}
+
+// Rebote de la pelota en la paleta. Solo cuenta si la pelota baja y su centro
+// sigue por encima de la mitad de la paleta (si no, ya pasó de largo).
+function collidePaddle(state) {
+  const { w, h, y } = CONFIG.paddle;
+  const ball = state.ball;
+  const rect = { x: state.paddle.x, y, w, h };
+  if (ball.vy <= 0 || ball.y > y + h / 2 || !ballTouchesBrick(ball, rect)) return false;
+  ball.y = y - CONFIG.ball.r;
+  const v = bounceVelocity(ball.x, state.paddle.x + w / 2, w, CONFIG.ball.speed);
+  ball.vx = v.vx;
+  ball.vy = v.vy;
+  return true;
+}
+
+// Acción de Espacio o clic: start -> ready, y ready -> playing (lanza la pelota
+// hacia arriba, launchAngleDeg a la derecha de la vertical). Otras fases: nada.
+function launch(state) {
+  if (state.phase === 'start') {
+    state.phase = 'ready';
+  } else if (state.phase === 'ready') {
+    const angle = (CONFIG.ball.launchAngleDeg * Math.PI) / 180;
+    state.ball.vx = CONFIG.ball.speed * Math.sin(angle);
+    state.ball.vy = -CONFIG.ball.speed * Math.cos(angle);
+    state.phase = 'playing';
+  }
+}
+
+// Partida nueva (puntaje 0, 3 vidas, 50 ladrillos) lista para lanzar.
+function restart() {
+  const state = createState();
+  state.phase = 'ready';
+  return state;
+}
+
+// Avanza la simulación dt segundos. Solo se mueve la pelota en 'playing';
+// en 'start' y 'ready' la pelota acompaña a la paleta; en el resto no pasa nada.
+function step(state, dt) {
+  if (state.phase === 'start' || state.phase === 'ready') {
+    attachBall(state);
+    return;
+  }
+  if (state.phase !== 'playing') return;
+
+  const t = Math.min(dt, CONFIG.maxDt);
+  state.ball.x += state.ball.vx * t;
+  state.ball.y += state.ball.vy * t;
+
+  bounceWalls(state);
+  collidePaddle(state);
+  collideBricks(state);
+
+  if (hasWon(state)) {
+    state.phase = 'won';
+  } else if (isBallLost(state)) {
+    state.lives -= 1;
+    if (state.lives > 0) {
+      state.phase = 'ready';
+      attachBall(state);
+    } else {
+      state.phase = 'lost';
+    }
+  }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
-    ballTouchesBrick, collideBricks, hasWon,
+    ballTouchesBrick, collideBricks, hasWon, attachBall, collidePaddle,
+    launch, restart, step,
   };
 }
