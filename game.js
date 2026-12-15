@@ -91,9 +91,29 @@ function drawText(text, x, y, { size = 20, weight = 400, color = COLORS.text, al
   ctx.fillText(text, x, y);
 }
 
+// Etiqueta "Vidas" seguida de una pelotita por vida, todo centrado en el canvas.
+function drawLives(s) {
+  const label = 'Vidas';
+  const r = CONFIG.ball.r;
+  const gap = 8;
+  const labelGap = 12;
+  ctx.font = `400 20px ${FONT}`;
+  const labelW = ctx.measureText(label).width;
+  const ballsW = s.lives > 0 ? s.lives * 2 * r + (s.lives - 1) * gap + labelGap : 0;
+  const startX = (CONFIG.width - (labelW + ballsW)) / 2;
+  drawText(label, startX, 30, { align: 'left' });
+  ctx.fillStyle = COLORS.ball;
+  for (let i = 0; i < s.lives; i++) {
+    const cx = startX + labelW + labelGap + r + i * (2 * r + gap);
+    ctx.beginPath();
+    ctx.arc(cx, 30, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawHud(s) {
   drawText(`Puntaje: ${s.score}`, 20, 30, { align: 'left' });
-  drawText(`Vidas: ${s.lives}`, CONFIG.width / 2, 30);
+  drawLives(s);
   drawText(`Récord: ${highScore}`, CONFIG.width - 20, 30, { align: 'right' });
 }
 
