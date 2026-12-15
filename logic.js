@@ -70,6 +70,31 @@ function bounceVelocity(ballX, paddleCenter, paddleW, speed) {
   return { vx: speed * Math.sin(angle), vy: -speed * Math.cos(angle) };
 }
 
+// Rebote contra pared izquierda, pared derecha y techo.
+// Invierte la componente correspondiente y reubica la pelota dentro del canvas.
+// Se usa el signo esperado (no un simple "-vx") para no invertir dos veces
+// si la pelota todavía está del lado de afuera en el paso siguiente.
+function bounceWalls(state) {
+  const ball = state.ball;
+  const r = CONFIG.ball.r;
+  if (ball.x - r < 0) {
+    ball.x = r;
+    ball.vx = Math.abs(ball.vx);
+  } else if (ball.x + r > CONFIG.width) {
+    ball.x = CONFIG.width - r;
+    ball.vx = -Math.abs(ball.vx);
+  }
+  if (ball.y - r < 0) {
+    ball.y = r;
+    ball.vy = Math.abs(ball.vy);
+  }
+}
+
+// La pelota se pierde cuando pasó por completo el borde inferior del canvas.
+function isBallLost(state) {
+  return state.ball.y - CONFIG.ball.r > CONFIG.height;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CONFIG, createState, movePaddle, bounceVelocity };
+  module.exports = { CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost };
 }

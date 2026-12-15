@@ -2,7 +2,9 @@
 // Ejecutar con: node tests/logic.test.js
 
 const assert = require('node:assert');
-const { CONFIG, createState, movePaddle, bounceVelocity } = require('../logic.js');
+const {
+  CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
+} = require('../logic.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -109,6 +111,63 @@ test('bounceVelocity: mantiene la velocidad total y siempre sube', () => {
     near(Math.hypot(v.vx, v.vy), 420, 1e-6);
     assert.ok(v.vy < 0, `vy debe ser negativa en x=${x}`);
   }
+});
+
+// --- Paso 4: paredes, techo y pelota perdida ---
+
+function stateWithBall(x, y, vx, vy) {
+  const s = createState();
+  s.ball = { x, y, vx, vy };
+  return s;
+}
+
+test('bounceWalls: pared izquierda invierte vx y reubica la pelota', () => {
+  const s = stateWithBall(5, 300, -200, -300);
+  bounceWalls(s);
+  assert.strictEqual(s.ball.x, CONFIG.ball.r);
+  assert.strictEqual(s.ball.vx, 200);
+  assert.strictEqual(s.ball.vy, -300);
+});
+
+test('bounceWalls: pared derecha invierte vx y reubica la pelota', () => {
+  const s = stateWithBall(795, 300, 200, -300);
+  bounceWalls(s);
+  assert.strictEqual(s.ball.x, CONFIG.width - CONFIG.ball.r);
+  assert.strictEqual(s.ball.vx, -200);
+  assert.strictEqual(s.ball.vy, -300);
+});
+
+test('bounceWalls: techo invierte vy y reubica la pelota', () => {
+  const s = stateWithBall(400, 3, 100, -300);
+  bounceWalls(s);
+  assert.strictEqual(s.ball.y, CONFIG.ball.r);
+  assert.strictEqual(s.ball.vy, 300);
+  assert.strictEqual(s.ball.vx, 100);
+});
+
+test('bounceWalls: en una esquina invierte ambas componentes', () => {
+  const s = stateWithBall(2, 2, -150, -250);
+  bounceWalls(s);
+  assert.deepStrictEqual(s.ball, { x: 8, y: 8, vx: 150, vy: 250 });
+});
+
+test('bounceWalls: no toca la pelota si está dentro del canvas', () => {
+  const s = stateWithBall(400, 300, 120, -310);
+  bounceWalls(s);
+  assert.deepStrictEqual(s.ball, { x: 400, y: 300, vx: 120, vy: -310 });
+});
+
+test('bounceWalls: no invierte dos veces si ya se alejaba de la pared', () => {
+  const s = stateWithBall(5, 300, 200, -300); // fuera por la izquierda pero ya va a la derecha
+  bounceWalls(s);
+  assert.strictEqual(s.ball.vx, 200);
+});
+
+test('isBallLost: solo cuando pasó por completo el borde inferior', () => {
+  assert.strictEqual(isBallLost(stateWithBall(400, 300, 0, 420)), false);
+  assert.strictEqual(isBallLost(stateWithBall(400, 600, 0, 420)), false); // aún se ve
+  assert.strictEqual(isBallLost(stateWithBall(400, 608, 0, 420)), false); // justo en el borde
+  assert.strictEqual(isBallLost(stateWithBall(400, 609, 0, 420)), true);
 });
 
 console.log(`\n${passed} pruebas pasaron`);
