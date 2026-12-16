@@ -155,7 +155,21 @@ function drawLives(s) {
   }
 }
 
+// Multiplicador con coma decimal: 1 -> "1", 1.5 -> "1,5".
+function formatMultiplier(m) {
+  return String(m).replace('.', ',');
+}
+
+// Franja fina arriba del HUD: nivel de dificultad a la izquierda y estado del
+// sonido a la derecha. Queda por encima de la fila principal (y = 30) y de los ladrillos.
+function drawStatusBar(s) {
+  const opts = { size: 13, color: COLORS.textDim };
+  drawText(`Nivel ${s.level} ×${formatMultiplier(levelMultiplier(s))}`, 20, 9, { ...opts, align: 'left' });
+  drawText(`Sonido: ${isMuted() ? 'no' : 'si'} (M)`, CONFIG.width - 20, 9, { ...opts, align: 'right' });
+}
+
 function drawHud(s) {
+  drawStatusBar(s);
   drawText(`Puntaje: ${s.score}`, 20, 30, { align: 'left' });
   drawLives(s);
   drawText(`Récord: ${highScore}`, CONFIG.width - 20, 30, { align: 'right' });
@@ -178,6 +192,7 @@ function drawPhaseScreen(s) {
       drawOverlay('Brick Bounce', [
         'Espacio o clic para empezar',
         'Mover: ← → / A D / mouse   ·   P: pausa',
+        'M: activar o silenciar el sonido',
       ]);
       // Crédito del arte (la hoja pide "Credits Appreciated").
       drawText('Arte: Petraheim', CONFIG.width / 2, CONFIG.height - 100, { size: 16, color: COLORS.textDim, upper: false });
