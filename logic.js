@@ -13,6 +13,13 @@ const CONFIG = {
   rowPoints: [50, 40, 30, 20, 10], // fila 0 (arriba) a fila 4
   // Efecto de destrucción de un ladrillo: recorre `frames` cuadros de la hoja en `duration` s.
   effects: { duration: 0.4, frames: 6 },
+  // Niveles de dificultad. `minBroken` es la cantidad de ladrillos rotos desde la cual rige el nivel.
+  difficulty: [
+    { minBroken: 0, speed: 420, multiplier: 1 }, // nivel 1 (igual que SPEC 01)
+    { minBroken: 10, speed: 460, multiplier: 1.5 }, // nivel 2
+    { minBroken: 20, speed: 500, multiplier: 2 }, // nivel 3
+    { minBroken: 35, speed: 540, multiplier: 3 }, // nivel 4
+  ],
   lives: 3,
   maxDt: 1 / 30, // tope del paso de tiempo para evitar que la pelota atraviese ladrillos
 };
@@ -52,7 +59,28 @@ function createState() {
     },
     bricks: createBricks(),
     effects: [], // efectos de destrucción en curso: { row, x, y, age }
+    level: 1, // nivel de dificultad (1 a 4), derivado de los ladrillos rotos; nunca baja
+    events: [], // eventos del último paso: { type: 'bounce' | 'break' | 'levelup' }
   };
+}
+
+// Nivel de dificultad (1 a 4) para una cantidad de ladrillos rotos.
+function levelForBroken(broken) {
+  let level = 1;
+  CONFIG.difficulty.forEach((d, i) => {
+    if (broken >= d.minBroken) level = i + 1;
+  });
+  return level;
+}
+
+// Velocidad total de la pelota (px/s) en el nivel actual.
+function levelSpeed(state) {
+  return CONFIG.difficulty[state.level - 1].speed;
+}
+
+// Multiplicador de puntaje en el nivel actual.
+function levelMultiplier(state) {
+  return CONFIG.difficulty[state.level - 1].multiplier;
 }
 
 function clamp(value, min, max) {
@@ -274,5 +302,6 @@ if (typeof module !== 'undefined' && module.exports) {
     ballTouchesBrick, collideBricks, hasWon, attachBall, collidePaddle,
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
+    levelForBroken, levelSpeed, levelMultiplier,
   };
 }

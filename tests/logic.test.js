@@ -7,6 +7,7 @@ const {
   ballTouchesBrick, collideBricks, hasWon, launch, restart, step,
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
+  levelForBroken, levelSpeed, levelMultiplier,
 } = require('../logic.js');
 
 let passed = 0;
@@ -590,6 +591,30 @@ test('restart: borra los efectos de la partida anterior', () => {
   step(s, 1 / 60);
   assert.strictEqual(s.effects.length, 1);
   assert.deepStrictEqual(restart().effects, []);
+});
+
+// --- SPEC 03, paso 1: niveles de dificultad ---
+
+test('levelForBroken: límites de cada nivel', () => {
+  const casos = [[0, 1], [9, 1], [10, 2], [19, 2], [20, 3], [34, 3], [35, 4], [50, 4]];
+  for (const [broken, level] of casos) assert.strictEqual(levelForBroken(broken), level, `broken=${broken}`);
+});
+
+test('levelSpeed y levelMultiplier devuelven los valores de la tabla', () => {
+  const s = createState();
+  const esperado = [[420, 1], [460, 1.5], [500, 2], [540, 3]];
+  esperado.forEach(([speed, mult], i) => {
+    s.level = i + 1;
+    assert.strictEqual(levelSpeed(s), speed);
+    assert.strictEqual(levelMultiplier(s), mult);
+  });
+});
+
+test('estado inicial y restart: level 1 y events vacío', () => {
+  for (const s of [createState(), restart()]) {
+    assert.strictEqual(s.level, 1);
+    assert.deepStrictEqual(s.events, []);
+  }
 });
 
 console.log(`\n${passed} pruebas pasaron`);
