@@ -246,6 +246,8 @@ window.addEventListener('keydown', (event) => {
     if (isFinished()) state = restart();
   } else if (event.code === 'KeyP') {
     togglePause();
+  } else if (event.code === 'KeyM') {
+    toggleMute(); // en cualquier fase
   }
 });
 
@@ -275,6 +277,13 @@ function keyboardDirection() {
   return (right ? 1 : 0) - (left ? 1 : 0);
 }
 
+// Suena lo que pasó en el último paso. 'levelup' no tiene sonido.
+function playEvents(s) {
+  for (const e of s.events) {
+    if (e.type === 'bounce' || e.type === 'break') playSound(e.type);
+  }
+}
+
 let lastTime = null;
 
 function frame(now) {
@@ -287,6 +296,7 @@ function frame(now) {
   }
   const phaseBefore = state.phase;
   step(state, dt);
+  playEvents(state);
   if (phaseBefore !== state.phase && isFinished()) registerFinalScore(state.score);
   render(state);
 
