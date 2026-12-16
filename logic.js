@@ -20,6 +20,25 @@ const CONFIG = {
     { minBroken: 20, speed: 500, multiplier: 2 }, // nivel 3
     { minBroken: 35, speed: 540, multiplier: 3 }, // nivel 4
   ],
+  // Power-ups: cápsulas que caen de los ladrillos rotos.
+  powerups: {
+    dropChance: 0.15, // probabilidad de soltar una cápsula al romper un ladrillo
+    fallSpeed: 150, // px/s
+    w: 48, h: 22, // tamaño de la cápsula en px
+    duration: 10, // s que dura un efecto temporal (ancha, lenta)
+    wideWidth: 162, // ancho de la paleta con el efecto ancha (px); sin efecto rige CONFIG.paddle.w
+    slowFactor: 0.7, // multiplicador de la velocidad de la pelota con el efecto lenta
+    maxLives: 5, // tope de vidas con vida extra
+    maxBalls: 6, // tope de pelotas con multibola
+    splitAngleDeg: 20, // ángulo que se separan las pelotas nuevas de la original
+    // Orden y pesos del sorteo de tipo (suman 100).
+    types: [
+      { type: 'wide', weight: 30, letter: 'A', color: '#4aa8ff' },
+      { type: 'multi', weight: 30, letter: 'M', color: '#ffd23f' },
+      { type: 'slow', weight: 30, letter: 'L', color: '#4ade80' },
+      { type: 'life', weight: 10, letter: 'V', color: '#ff4545' },
+    ],
+  },
   lives: 3,
   maxDt: 1 / 30, // tope del paso de tiempo para evitar que la pelota atraviese ladrillos
 };
@@ -63,6 +82,9 @@ function createState() {
     effects: [], // efectos de destrucción en curso: { row, x, y, age }
     level: 1, // nivel de dificultad (1 a 4), derivado de los ladrillos rotos; nunca baja
     events: [], // eventos del último paso: { type: 'bounce' | 'break' | 'levelup' }
+    powerups: [], // cápsulas en caída: { type, x, y } (x, y: esquina superior izquierda)
+    timers: { wide: 0, slow: 0 }, // s restantes de cada efecto temporal; 0 = inactivo
+    rng: Math.random, // fuente de azar; las pruebas la reemplazan por una secuencia fija
   };
 }
 
@@ -80,6 +102,17 @@ function levelSpeed(state) {
   return CONFIG.difficulty[state.level - 1].speed;
 }
 
+// Ancho actual de la paleta: ancho con el efecto 'wide', normal si no.
+function paddleWidth(state) {
+  return state.timers.wide > 0 ? CONFIG.powerups.wideWidth : CONFIG.paddle.w;
+}
+
+// Velocidad total de la pelota: la del nivel, por slowFactor con el efecto 'slow'.
+function ballSpeed(state) {
+  const speed = levelSpeed(state);
+  return state.timers.slow > 0 ? speed * CONFIG.powerups.slowFactor : speed;
+}
+
 // Multiplicador de puntaje en el nivel actual.
 function levelMultiplier(state) {
   return CONFIG.difficulty[state.level - 1].multiplier;
@@ -91,7 +124,7 @@ function clamp(value, min, max) {
 
 // Desplaza la paleta dx píxeles (positivo = derecha) y la deja dentro del canvas.
 function movePaddle(state, dx) {
-  state.paddle.x = clamp(state.paddle.x + dx, 0, CONFIG.width - CONFIG.paddle.w);
+  state.paddle.x = clamp(state.paddle.x + dx, 0, CONFIG.width - paddleWidth(state));
 }
 
 // Velocidad de salida de la pelota tras rebotar en la paleta.
@@ -197,7 +230,7 @@ function updateLevel(state) {
   for (const ball of state.balls) {
     const current = Math.hypot(ball.vx, ball.vy);
     if (current > 0) {
-      const k = levelSpeed(state) / current;
+      const k = ballSpeed(state) / current;
       ball.vx *= k;
       ball.vy *= k;
     }
@@ -231,7 +264,7 @@ function effectFrame(effect) {
 // Pega la pelota al centro de la paleta, quieta (fases start y ready).
 function attachBall(state) {
   const ball = state.balls[0];
-  ball.x = state.paddle.x + CONFIG.paddle.w / 2;
+  ball.x = state.paddle.x + paddleWidth(state) / 2;
   ball.y = CONFIG.paddle.y - CONFIG.ball.r;
   ball.vx = 0;
   ball.vy = 0;
@@ -240,11 +273,12 @@ function attachBall(state) {
 // Rebote de la pelota en la paleta. Solo cuenta si la pelota baja y su centro
 // sigue por encima de la mitad de la paleta (si no, ya pasó de largo).
 function collidePaddle(state, ball) {
-  const { w, h, y } = CONFIG.paddle;
+  const { h, y } = CONFIG.paddle;
+  const w = paddleWidth(state);
   const rect = { x: state.paddle.x, y, w, h };
   if (ball.vy <= 0 || ball.y > y + h / 2 || !ballTouchesBrick(ball, rect)) return false;
   ball.y = y - CONFIG.ball.r;
-  const v = bounceVelocity(ball.x, state.paddle.x + w / 2, w, levelSpeed(state));
+  const v = bounceVelocity(ball.x, state.paddle.x + w / 2, w, ballSpeed(state));
   ball.vx = v.vx;
   ball.vy = v.vy;
   state.events.push({ type: 'bounce' });
@@ -258,7 +292,7 @@ function launch(state) {
     state.phase = 'ready';
   } else if (state.phase === 'ready') {
     const angle = (CONFIG.ball.launchAngleDeg * Math.PI) / 180;
-    const speed = levelSpeed(state);
+    const speed = ballSpeed(state);
     for (const ball of state.balls) {
       ball.vx = speed * Math.sin(angle);
       ball.vy = -speed * Math.cos(angle);
@@ -340,6 +374,6 @@ if (typeof module !== 'undefined' && module.exports) {
     ballTouchesBrick, collideBricks, hasWon, attachBall, collidePaddle,
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
-    levelForBroken, levelSpeed, levelMultiplier,
+    levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
   };
 }

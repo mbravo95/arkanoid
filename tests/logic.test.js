@@ -7,7 +7,7 @@ const {
   ballTouchesBrick, collideBricks, hasWon, launch, restart, step,
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
-  levelForBroken, levelSpeed, levelMultiplier,
+  levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
 } = require('../logic.js');
 
 let passed = 0;
@@ -802,6 +802,34 @@ test('step: en paused y en start no hay eventos', () => {
     step(s, 1 / 60);
     assert.deepStrictEqual(s.events, [], phase);
   }
+});
+
+
+// --- SPEC 04, paso 2: paddleWidth y ballSpeed ---
+
+test('paddleWidth: 108 sin efecto y 162 con timers.wide > 0', () => {
+  const s = createState();
+  assert.strictEqual(paddleWidth(s), 108);
+  s.timers.wide = 5;
+  assert.strictEqual(paddleWidth(s), 162);
+});
+
+test('ballSpeed: velocidad del nivel y, con timers.slow, por 0,7', () => {
+  const s = createState();
+  [420, 460, 500, 540].forEach((v, i) => {
+    s.level = i + 1;
+    near(ballSpeed(s), v, 1e-9);
+  });
+  s.level = 1;
+  s.timers.slow = 5;
+  near(ballSpeed(s), 294, 1e-9);
+});
+
+test('createState trae powerups, timers y rng', () => {
+  const s = createState();
+  assert.deepStrictEqual(s.powerups, []);
+  assert.deepStrictEqual(s.timers, { wide: 0, slow: 0 });
+  assert.strictEqual(typeof s.rng, 'function');
 });
 
 console.log(`\n${passed} pruebas pasaron`);

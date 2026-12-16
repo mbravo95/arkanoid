@@ -283,7 +283,7 @@ canvas.addEventListener('mousemove', (event) => {
   if (!paddleCanMove()) return;
   const rect = canvas.getBoundingClientRect();
   const mouseX = (event.clientX - rect.left) * (CONFIG.width / rect.width);
-  movePaddle(state, mouseX - CONFIG.paddle.w / 2 - state.paddle.x);
+  movePaddle(state, mouseX - paddleWidth(state) / 2 - state.paddle.x);
 });
 
 canvas.addEventListener('click', () => launch(state));
