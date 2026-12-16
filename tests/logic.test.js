@@ -56,7 +56,7 @@ test('estado inicial: fase, puntaje, vidas, paleta y pelota', () => {
   assert.strictEqual(s.score, 0);
   assert.strictEqual(s.lives, 3);
   assert.strictEqual(s.paddle.x, 346);
-  assert.deepStrictEqual(s.ball, { x: 400, y: 552, vx: 0, vy: 0 });
+  assert.deepStrictEqual(s.balls[0], { x: 400, y: 552, vx: 0, vy: 0 });
 });
 
 test('cada llamada a createState devuelve un estado independiente', () => {
@@ -121,57 +121,57 @@ test('bounceVelocity: mantiene la velocidad total y siempre sube', () => {
 
 function stateWithBall(x, y, vx, vy) {
   const s = createState();
-  s.ball = { x, y, vx, vy };
+  s.balls = [{ x, y, vx, vy }];
   return s;
 }
 
 test('bounceWalls: pared izquierda invierte vx y reubica la pelota', () => {
   const s = stateWithBall(5, 300, -200, -300);
-  bounceWalls(s);
-  assert.strictEqual(s.ball.x, CONFIG.ball.r);
-  assert.strictEqual(s.ball.vx, 200);
-  assert.strictEqual(s.ball.vy, -300);
+  bounceWalls(s, s.balls[0]);
+  assert.strictEqual(s.balls[0].x, CONFIG.ball.r);
+  assert.strictEqual(s.balls[0].vx, 200);
+  assert.strictEqual(s.balls[0].vy, -300);
 });
 
 test('bounceWalls: pared derecha invierte vx y reubica la pelota', () => {
   const s = stateWithBall(795, 300, 200, -300);
-  bounceWalls(s);
-  assert.strictEqual(s.ball.x, CONFIG.width - CONFIG.ball.r);
-  assert.strictEqual(s.ball.vx, -200);
-  assert.strictEqual(s.ball.vy, -300);
+  bounceWalls(s, s.balls[0]);
+  assert.strictEqual(s.balls[0].x, CONFIG.width - CONFIG.ball.r);
+  assert.strictEqual(s.balls[0].vx, -200);
+  assert.strictEqual(s.balls[0].vy, -300);
 });
 
 test('bounceWalls: techo invierte vy y reubica la pelota', () => {
   const s = stateWithBall(400, 3, 100, -300);
-  bounceWalls(s);
-  assert.strictEqual(s.ball.y, CONFIG.ball.r);
-  assert.strictEqual(s.ball.vy, 300);
-  assert.strictEqual(s.ball.vx, 100);
+  bounceWalls(s, s.balls[0]);
+  assert.strictEqual(s.balls[0].y, CONFIG.ball.r);
+  assert.strictEqual(s.balls[0].vy, 300);
+  assert.strictEqual(s.balls[0].vx, 100);
 });
 
 test('bounceWalls: en una esquina invierte ambas componentes', () => {
   const s = stateWithBall(2, 2, -150, -250);
-  bounceWalls(s);
-  assert.deepStrictEqual(s.ball, { x: 8, y: 8, vx: 150, vy: 250 });
+  bounceWalls(s, s.balls[0]);
+  assert.deepStrictEqual(s.balls[0], { x: 8, y: 8, vx: 150, vy: 250 });
 });
 
 test('bounceWalls: no toca la pelota si está dentro del canvas', () => {
   const s = stateWithBall(400, 300, 120, -310);
-  bounceWalls(s);
-  assert.deepStrictEqual(s.ball, { x: 400, y: 300, vx: 120, vy: -310 });
+  bounceWalls(s, s.balls[0]);
+  assert.deepStrictEqual(s.balls[0], { x: 400, y: 300, vx: 120, vy: -310 });
 });
 
 test('bounceWalls: no invierte dos veces si ya se alejaba de la pared', () => {
   const s = stateWithBall(5, 300, 200, -300); // fuera por la izquierda pero ya va a la derecha
-  bounceWalls(s);
-  assert.strictEqual(s.ball.vx, 200);
+  bounceWalls(s, s.balls[0]);
+  assert.strictEqual(s.balls[0].vx, 200);
 });
 
 test('isBallLost: solo cuando pasó por completo el borde inferior', () => {
-  assert.strictEqual(isBallLost(stateWithBall(400, 300, 0, 420)), false);
-  assert.strictEqual(isBallLost(stateWithBall(400, 600, 0, 420)), false); // aún se ve
-  assert.strictEqual(isBallLost(stateWithBall(400, 608, 0, 420)), false); // justo en el borde
-  assert.strictEqual(isBallLost(stateWithBall(400, 609, 0, 420)), true);
+  assert.strictEqual(isBallLost(stateWithBall(400, 300, 0, 420).balls[0]), false);
+  assert.strictEqual(isBallLost(stateWithBall(400, 600, 0, 420).balls[0]), false); // aún se ve
+  assert.strictEqual(isBallLost(stateWithBall(400, 608, 0, 420).balls[0]), false); // justo en el borde
+  assert.strictEqual(isBallLost(stateWithBall(400, 609, 0, 420).balls[0]), true);
 });
 
 // --- Paso 5: ladrillos, puntaje y victoria ---
@@ -184,61 +184,61 @@ const brickAt = (s, col, row) => s.bricks.find((b) => b.col === col && b.row ===
 
 test('collideBricks: sin contacto no rompe nada ni suma puntos', () => {
   const s = stateWithBall(400, 400, 0, -420);
-  assert.strictEqual(collideBricks(s), null);
+  assert.strictEqual(collideBricks(s, s.balls[0]), null);
   assert.strictEqual(s.score, 0);
   assert.ok(s.bricks.every((b) => b.alive));
 });
 
 test('collideBricks: golpe desde abajo rompe el ladrillo e invierte vy', () => {
   const s = stateWithBall(85, 250, 50, -400); // bajo el ladrillo [0,4] (y 212..244), solapa 2 px
-  const hit = collideBricks(s);
+  const hit = collideBricks(s, s.balls[0]);
   assert.strictEqual(hit, brickAt(s, 0, 4));
   assert.strictEqual(hit.alive, false);
-  assert.strictEqual(s.ball.vy, 400);
-  assert.strictEqual(s.ball.vx, 50);
-  assert.strictEqual(s.ball.y, 244 + CONFIG.ball.r); // expulsada fuera del ladrillo
+  assert.strictEqual(s.balls[0].vy, 400);
+  assert.strictEqual(s.balls[0].vx, 50);
+  assert.strictEqual(s.balls[0].y, 244 + CONFIG.ball.r); // expulsada fuera del ladrillo
 });
 
 test('collideBricks: golpe lateral invierte vx (menor penetración en X)', () => {
   const s = stateWithBall(48, 76, 300, -100); // a la izquierda del ladrillo [0,0], solapa 3 px en X
-  collideBricks(s);
+  collideBricks(s, s.balls[0]);
   assert.strictEqual(brickAt(s, 0, 0).alive, false);
-  assert.strictEqual(s.ball.vx, -300);
-  assert.strictEqual(s.ball.vy, -100);
-  assert.strictEqual(s.ball.x, 53 - CONFIG.ball.r);
+  assert.strictEqual(s.balls[0].vx, -300);
+  assert.strictEqual(s.balls[0].vy, -100);
+  assert.strictEqual(s.balls[0].x, 53 - CONFIG.ball.r);
 });
 
 test('collideBricks: golpe desde arriba invierte vy hacia arriba', () => {
   const s = stateWithBall(85, 54, 0, 400); // sobre el ladrillo [0,0]
-  collideBricks(s);
+  collideBricks(s, s.balls[0]);
   assert.strictEqual(brickAt(s, 0, 0).alive, false);
-  assert.strictEqual(s.ball.vy, -400);
-  assert.strictEqual(s.ball.y, 60 - CONFIG.ball.r);
+  assert.strictEqual(s.balls[0].vy, -400);
+  assert.strictEqual(s.balls[0].y, 60 - CONFIG.ball.r);
 });
 
 test('collideBricks: la fila superior suma 50 y la inferior suma 10', () => {
   const top = stateWithBall(85, 54, 0, 400); // sobre [0,0]
-  collideBricks(top);
+  collideBricks(top, top.balls[0]);
   assert.strictEqual(top.score, 50);
   const bottom = stateWithBall(85, 250, 0, -400); // bajo [0,4]
-  collideBricks(bottom);
+  collideBricks(bottom, bottom.balls[0]);
   assert.strictEqual(bottom.score, 10);
 });
 
 test('collideBricks: un ladrillo roto no vuelve a colisionar', () => {
   const s = stateWithBall(85, 54, 0, 400);
-  collideBricks(s);
-  s.ball = { x: 85, y: 54, vx: 0, vy: 400 }; // mismo lugar, ladrillo ya roto
-  assert.strictEqual(collideBricks(s), null);
+  collideBricks(s, s.balls[0]);
+  s.balls = [{ x: 85, y: 54, vx: 0, vy: 400 }]; // mismo lugar, ladrillo ya roto
+  assert.strictEqual(collideBricks(s, s.balls[0]), null);
   assert.strictEqual(s.score, 50);
-  assert.strictEqual(s.ball.vy, 400);
+  assert.strictEqual(s.balls[0].vy, 400);
 });
 
 test('collideBricks: resuelve un solo ladrillo por paso aunque toque dos', () => {
   const s = stateWithBall(120, 76, -300, 0); // en el hueco entre [0,0] y [1,0]
-  assert.ok(ballTouchesBrick(s.ball, brickAt(s, 0, 0)));
-  assert.ok(ballTouchesBrick(s.ball, brickAt(s, 1, 0)));
-  collideBricks(s);
+  assert.ok(ballTouchesBrick(s.balls[0], brickAt(s, 0, 0)));
+  assert.ok(ballTouchesBrick(s.balls[0], brickAt(s, 1, 0)));
+  collideBricks(s, s.balls[0]);
   const broken = s.bricks.filter((b) => !b.alive);
   assert.strictEqual(broken.length, 1);
   assert.strictEqual(s.score, 50);
@@ -265,16 +265,16 @@ test('launch: start pasa a ready sin mover la pelota', () => {
   const s = createState();
   launch(s);
   assert.strictEqual(s.phase, 'ready');
-  assert.deepStrictEqual(s.ball, { x: 400, y: 552, vx: 0, vy: 0 });
+  assert.deepStrictEqual(s.balls[0], { x: 400, y: 552, vx: 0, vy: 0 });
 });
 
 test('launch: ready pasa a playing, hacia arriba y 15° a la derecha a 420 px/s', () => {
   const s = restart();
   launch(s);
   assert.strictEqual(s.phase, 'playing');
-  assert.ok(s.ball.vx > 0 && s.ball.vy < 0);
-  near(Math.hypot(s.ball.vx, s.ball.vy), 420, 1e-6);
-  near(Math.atan2(s.ball.vx, -s.ball.vy), (15 * Math.PI) / 180);
+  assert.ok(s.balls[0].vx > 0 && s.balls[0].vy < 0);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 420, 1e-6);
+  near(Math.atan2(s.balls[0].vx, -s.balls[0].vy), (15 * Math.PI) / 180);
 });
 
 test('launch: no hace nada en playing, paused, won ni lost', () => {
@@ -283,7 +283,7 @@ test('launch: no hace nada en playing, paused, won ni lost', () => {
     s.phase = phase;
     launch(s);
     assert.strictEqual(s.phase, phase);
-    assert.deepStrictEqual(s.ball, { x: 400, y: 552, vx: 0, vy: 0 });
+    assert.deepStrictEqual(s.balls[0], { x: 400, y: 552, vx: 0, vy: 0 });
   }
 });
 
@@ -292,7 +292,7 @@ test('step en ready: la pelota acompaña a la paleta', () => {
   movePaddle(s, -100);
   step(s, 1 / 60);
   assert.strictEqual(s.phase, 'ready');
-  assert.deepStrictEqual(s.ball, { x: 300, y: 552, vx: 0, vy: 0 });
+  assert.deepStrictEqual(s.balls[0], { x: 300, y: 552, vx: 0, vy: 0 });
 });
 
 test('step: en start, paused, won y lost nada se mueve', () => {
@@ -301,7 +301,7 @@ test('step: en start, paused, won y lost nada se mueve', () => {
     s.phase = phase;
     if (phase === 'paused' || phase === 'won' || phase === 'lost') {
       step(s, 1 / 60);
-      assert.deepStrictEqual(s.ball, { x: 300, y: 300, vx: 100, vy: -300 }, phase);
+      assert.deepStrictEqual(s.balls[0], { x: 300, y: 300, vx: 100, vy: -300 }, phase);
     }
     assert.strictEqual(s.phase, phase);
   }
@@ -310,41 +310,41 @@ test('step: en start, paused, won y lost nada se mueve', () => {
 test('step en playing: la pelota avanza velocidad × dt', () => {
   const s = playingState(300, 300, 120, -300);
   step(s, 0.01);
-  near(s.ball.x, 301.2);
-  near(s.ball.y, 297);
+  near(s.balls[0].x, 301.2);
+  near(s.balls[0].y, 297);
   assert.strictEqual(s.phase, 'playing');
 });
 
 test('step: el paso de tiempo se limita a maxDt', () => {
   const s = playingState(300, 300, 0, -300);
   step(s, 1); // un cuadro de 1 s se trata como 1/30 s
-  near(s.ball.y, 300 - 300 * CONFIG.maxDt);
+  near(s.balls[0].y, 300 - 300 * CONFIG.maxDt);
 });
 
 test('step: rebota en la paleta según el punto de impacto', () => {
   const center = playingState(400, 548, 0, 420);
   step(center, 1 / 60);
-  assert.strictEqual(center.ball.y, 552);
-  near(center.ball.vx, 0);
-  near(center.ball.vy, -420);
+  assert.strictEqual(center.balls[0].y, 552);
+  near(center.balls[0].vx, 0);
+  near(center.balls[0].vy, -420);
 
   const edge = playingState(449, 548, 0, 420); // cerca del borde derecho de la paleta
   step(edge, 1 / 60);
-  assert.ok(edge.ball.vx > 0 && edge.ball.vy < 0);
-  near(Math.hypot(edge.ball.vx, edge.ball.vy), 420, 1e-6);
+  assert.ok(edge.balls[0].vx > 0 && edge.balls[0].vy < 0);
+  near(Math.hypot(edge.balls[0].vx, edge.balls[0].vy), 420, 1e-6);
 });
 
 test('step: la pelota que ya pasó de largo la paleta no rebota', () => {
   const s = playingState(100, 548, 0, 420); // lejos de la paleta (346..454)
   step(s, 1 / 60);
-  assert.strictEqual(s.ball.vy, 420);
+  assert.strictEqual(s.balls[0].vy, 420);
 });
 
 test('step: rebota en paredes y techo', () => {
   const s = playingState(10, 12, -300, -300);
   step(s, 1 / 60);
-  assert.ok(s.ball.vx > 0 && s.ball.vy > 0);
-  assert.ok(s.ball.x >= CONFIG.ball.r && s.ball.y >= CONFIG.ball.r);
+  assert.ok(s.balls[0].vx > 0 && s.balls[0].vy > 0);
+  assert.ok(s.balls[0].x >= CONFIG.ball.r && s.balls[0].y >= CONFIG.ball.r);
 });
 
 test('step: romper un ladrillo suma puntos y sigue en playing', () => {
@@ -359,14 +359,14 @@ test('step: perder la pelota resta una vida y vuelve a ready', () => {
   step(s, 1 / 60);
   assert.strictEqual(s.lives, 2);
   assert.strictEqual(s.phase, 'ready');
-  assert.deepStrictEqual(s.ball, { x: 400, y: 552, vx: 0, vy: 0 });
+  assert.deepStrictEqual(s.balls[0], { x: 400, y: 552, vx: 0, vy: 0 });
 });
 
 test('step: la tercera pérdida pasa a lost', () => {
   const s = playingState(100, 610, 0, 420);
   for (let i = 0; i < 3; i++) {
     s.phase = 'playing';
-    s.ball = { x: 100, y: 610, vx: 0, vy: 420 };
+    s.balls = [{ x: 100, y: 610, vx: 0, vy: 420 }];
     step(s, 1 / 60);
   }
   assert.strictEqual(s.lives, 0);
@@ -388,7 +388,7 @@ test('restart: estado nuevo en ready con puntaje 0, 3 vidas y 50 ladrillos', () 
   assert.strictEqual(s.lives, 3);
   assert.strictEqual(s.bricks.length, 50);
   assert.ok(s.bricks.every((b) => b.alive));
-  assert.deepStrictEqual(s.ball, { x: 400, y: 552, vx: 0, vy: 0 });
+  assert.deepStrictEqual(s.balls[0], { x: 400, y: 552, vx: 0, vy: 0 });
 });
 
 test('partida completa simulada: la pelota lanzada rebota sin romper reglas', () => {
@@ -396,10 +396,10 @@ test('partida completa simulada: la pelota lanzada rebota sin romper reglas', ()
   launch(s);
   for (let i = 0; i < 600 && s.phase === 'playing'; i++) {
     // la paleta sigue a la pelota para que no se pierda
-    movePaddle(s, s.ball.x - (s.paddle.x + CONFIG.paddle.w / 2));
+    movePaddle(s, s.balls[0].x - (s.paddle.x + CONFIG.paddle.w / 2));
     step(s, 1 / 60);
-    assert.ok(s.ball.x >= 0 && s.ball.x <= CONFIG.width, 'x dentro del canvas');
-    near(Math.hypot(s.ball.vx, s.ball.vy), 420, 1e-6);
+    assert.ok(s.balls[0].x >= 0 && s.balls[0].x <= CONFIG.width, 'x dentro del canvas');
+    near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 420, 1e-6);
   }
   assert.ok(s.score > 0, 'rompió al menos un ladrillo en 10 s');
   assert.strictEqual(s.phase, 'playing');
@@ -552,7 +552,7 @@ test('step: perder la pelota justo tras romper un ladrillo deja terminar el efec
   const s = playingState(85, 54, 0, 400);
   step(s, 1 / 60); // rompe [0,0]
   assert.strictEqual(s.effects.length, 1);
-  s.ball = { x: 600, y: 610, vx: 0, vy: 420 };
+  s.balls = [{ x: 600, y: 610, vx: 0, vy: 420 }];
   step(s, 1 / 60); // pierde la pelota
   assert.strictEqual(s.phase, 'ready');
   assert.strictEqual(s.effects.length, 1);
@@ -621,18 +621,18 @@ test('estado inicial y restart: level 1 y events vacío', () => {
 
 test('nivel 1: puntaje y velocidad de lanzamiento no cambian', () => {
   const b = stateWithBall(85, 54, 0, 400);
-  collideBricks(b);
+  collideBricks(b, b.balls[0]);
   assert.strictEqual(b.score, 50);
   const l = restart();
   launch(l);
-  near(Math.hypot(l.ball.vx, l.ball.vy), 420, 1e-6);
+  near(Math.hypot(l.balls[0].vx, l.balls[0].vy), 420, 1e-6);
 });
 
 test('collideBricks: el puntaje usa el multiplicador del nivel (fila 0: 50, 75, 100, 150)', () => {
   [50, 75, 100, 150].forEach((esperado, i) => {
     const s = stateWithBall(85, 54, 0, 400); // sobre [0,0]
     s.level = i + 1;
-    collideBricks(s);
+    collideBricks(s, s.balls[0]);
     assert.strictEqual(s.score, esperado);
   });
 });
@@ -642,7 +642,7 @@ test('el puntaje es entero en todas las filas y niveles', () => {
     for (const row of [0, 4]) {
       const s = stateWithBall(85, row === 0 ? 54 : 250, 0, row === 0 ? 400 : -400);
       s.level = level;
-      collideBricks(s);
+      collideBricks(s, s.balls[0]);
       assert.ok(Number.isInteger(s.score), `nivel ${level}, fila ${row}: ${s.score}`);
     }
   }
@@ -653,7 +653,7 @@ test('launch: la pelota sale con la velocidad del nivel', () => {
     const s = restart();
     s.level = i + 1;
     launch(s);
-    near(Math.hypot(s.ball.vx, s.ball.vy), v, 1e-6);
+    near(Math.hypot(s.balls[0].vx, s.balls[0].vy), v, 1e-6);
   });
 });
 
@@ -661,7 +661,7 @@ test('rebote en la paleta: la pelota sale con la velocidad del nivel', () => {
   const s = playingState(449, 548, 0, 420);
   s.level = 3;
   step(s, 1 / 60);
-  near(Math.hypot(s.ball.vx, s.ball.vy), 500, 1e-6);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 500, 1e-6);
 });
 
 // --- SPEC 03, paso 3: el nivel sube al romper ladrillos ---
@@ -675,23 +675,23 @@ function stateBreaking(broken, speed) {
   s.bricks.filter((b) => b !== target).slice(0, broken).forEach((b) => { b.alive = false; });
   s.level = levelForBroken(broken);
   const a = (30 * Math.PI) / 180;
-  s.ball = { x: target.x + target.w / 2, y: target.y + target.h + 6, vx: speed * Math.sin(a), vy: -speed * Math.cos(a) };
+  s.balls = [{ x: target.x + target.w / 2, y: target.y + target.h + 6, vx: speed * Math.sin(a), vy: -speed * Math.cos(a) }];
   return s;
 }
 
 test('romper el ladrillo número 10 sube a nivel 2: 460 px/s, misma dirección y evento levelup', () => {
   const s = stateBreaking(9, 420);
-  const antes = Math.atan2(Math.abs(s.ball.vx), Math.abs(s.ball.vy)); // el rebote solo cambia signos
-  collideBricks(s);
+  const antes = Math.atan2(Math.abs(s.balls[0].vx), Math.abs(s.balls[0].vy)); // el rebote solo cambia signos
+  collideBricks(s, s.balls[0]);
   assert.strictEqual(s.level, 2);
-  near(Math.hypot(s.ball.vx, s.ball.vy), 460, 1e-6);
-  near(Math.atan2(Math.abs(s.ball.vx), Math.abs(s.ball.vy)), antes);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 460, 1e-6);
+  near(Math.atan2(Math.abs(s.balls[0].vx), Math.abs(s.balls[0].vy)), antes);
   assert.ok(s.events.some((e) => e.type === 'levelup'));
 });
 
 test('el ladrillo que provoca la subida puntúa con el multiplicador anterior', () => {
   const s = stateBreaking(9, 420);
-  collideBricks(s);
+  collideBricks(s, s.balls[0]);
   assert.strictEqual(s.score, 10); // fila 4 a ×1, no ×1,5
 });
 
@@ -699,37 +699,37 @@ test('el nivel sube a 3 con 20 y a 4 con 35 ladrillos rotos', () => {
   [[19, 3, 500], [34, 4, 540]].forEach(([broken, level, speed]) => {
     const s = stateBreaking(broken, 460);
     s.level = levelForBroken(broken);
-    collideBricks(s);
+    collideBricks(s, s.balls[0]);
     assert.strictEqual(s.level, level);
-    near(Math.hypot(s.ball.vx, s.ball.vy), speed, 1e-6);
+    near(Math.hypot(s.balls[0].vx, s.balls[0].vy), speed, 1e-6);
   });
 });
 
 test('romper un ladrillo sin cruzar umbral no cambia nivel, velocidad ni eventos', () => {
   const s = stateBreaking(5, 420);
-  collideBricks(s);
+  collideBricks(s, s.balls[0]);
   assert.strictEqual(s.level, 1);
-  near(Math.hypot(s.ball.vx, s.ball.vy), 420, 1e-6);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 420, 1e-6);
   assert.ok(!s.events.some((e) => e.type === 'levelup'));
 });
 
 test('perder una vida no baja el nivel y el relanzamiento usa su velocidad', () => {
   const s = stateBreaking(10, 460);
   s.level = 2;
-  s.ball = { x: 100, y: 610, vx: 0, vy: 420 };
+  s.balls = [{ x: 100, y: 610, vx: 0, vy: 420 }];
   step(s, 1 / 60);
   assert.strictEqual(s.lives, 2);
   assert.strictEqual(s.phase, 'ready');
   assert.strictEqual(s.level, 2);
   launch(s);
-  near(Math.hypot(s.ball.vx, s.ball.vy), 460, 1e-6);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 460, 1e-6);
 });
 
 test('restart vuelve a nivel 1 y lanza a 420 px/s', () => {
   const r = restart();
   assert.strictEqual(r.level, 1);
   launch(r);
-  near(Math.hypot(r.ball.vx, r.ball.vy), 420, 1e-6);
+  near(Math.hypot(r.balls[0].vx, r.balls[0].vy), 420, 1e-6);
 });
 
 test('a 540 px/s y maxDt un paso no atraviesa un ladrillo', () => {
@@ -737,7 +737,7 @@ test('a 540 px/s y maxDt un paso no atraviesa un ladrillo', () => {
   s.phase = 'playing';
   s.level = 4;
   const target = brickAt(s, 4, 4);
-  s.ball = { x: target.x + target.w / 2, y: target.y + target.h + 20, vx: 0, vy: -540 };
+  s.balls = [{ x: target.x + target.w / 2, y: target.y + target.h + 20, vx: 0, vy: -540 }];
   for (let i = 0; i < 3 && target.alive; i++) step(s, 1);
   assert.strictEqual(target.alive, false);
 });
@@ -749,23 +749,23 @@ const tipos = (s) => s.events.map((e) => e.type);
 test('bounceWalls: pared izquierda, derecha y techo agregan un evento bounce', () => {
   for (const [x, y, vx, vy] of [[5, 300, -200, -300], [795, 300, 200, -300], [400, 5, 100, -300]]) {
     const s = stateWithBall(x, y, vx, vy);
-    bounceWalls(s);
+    bounceWalls(s, s.balls[0]);
     assert.deepStrictEqual(tipos(s), ['bounce']);
   }
 });
 
 test('bounceWalls: una esquina agrega un solo bounce y sin choque no agrega nada', () => {
   const corner = stateWithBall(3, 3, -200, -300);
-  bounceWalls(corner);
+  bounceWalls(corner, corner.balls[0]);
   assert.deepStrictEqual(tipos(corner), ['bounce']);
   const free = stateWithBall(400, 300, 100, -100);
-  bounceWalls(free);
+  bounceWalls(free, free.balls[0]);
   assert.deepStrictEqual(free.events, []);
 });
 
 test('bounceWalls: si la pelota ya se alejaba de la pared no hay evento', () => {
   const s = stateWithBall(5, 300, 200, -300);
-  bounceWalls(s);
+  bounceWalls(s, s.balls[0]);
   assert.deepStrictEqual(s.events, []);
 });
 

@@ -51,12 +51,14 @@ function createState() {
     score: 0,
     lives: CONFIG.lives,
     paddle: { x: paddleX },
-    ball: {
-      x: paddleX + CONFIG.paddle.w / 2,
-      y: CONFIG.paddle.y - CONFIG.ball.r,
-      vx: 0,
-      vy: 0,
-    },
+    balls: [ // siempre hay al menos una
+      {
+        x: paddleX + CONFIG.paddle.w / 2,
+        y: CONFIG.paddle.y - CONFIG.ball.r,
+        vx: 0,
+        vy: 0,
+      },
+    ],
     bricks: createBricks(),
     effects: [], // efectos de destrucción en curso: { row, x, y, age }
     level: 1, // nivel de dificultad (1 a 4), derivado de los ladrillos rotos; nunca baja
@@ -106,8 +108,7 @@ function bounceVelocity(ballX, paddleCenter, paddleW, speed) {
 // Invierte la componente correspondiente y reubica la pelota dentro del canvas.
 // Se usa el signo esperado (no un simple "-vx") para no invertir dos veces
 // si la pelota todavía está del lado de afuera en el paso siguiente.
-function bounceWalls(state) {
-  const ball = state.ball;
+function bounceWalls(state, ball) {
   const r = CONFIG.ball.r;
   let bounced = false;
   if (ball.x - r < 0) {
@@ -130,8 +131,8 @@ function bounceWalls(state) {
 }
 
 // La pelota se pierde cuando pasó por completo el borde inferior del canvas.
-function isBallLost(state) {
-  return state.ball.y - CONFIG.ball.r > CONFIG.height;
+function isBallLost(ball) {
+  return ball.y - CONFIG.ball.r > CONFIG.height;
 }
 
 // ¿La pelota (círculo) toca el ladrillo (rectángulo)?
@@ -148,8 +149,7 @@ function ballTouchesBrick(ball, brick) {
 // fila (por el multiplicador del nivel vigente) y la pelota rebota invirtiendo
 // la componente de menor penetración. Si el nivel sube, ver updateLevel.
 // Devuelve el ladrillo roto, o null si no hubo choque.
-function collideBricks(state) {
-  const ball = state.ball;
+function collideBricks(state, ball) {
   const r = CONFIG.ball.r;
   const brick = state.bricks.find((b) => b.alive && ballTouchesBrick(ball, b));
   if (!brick) return null;
@@ -194,12 +194,13 @@ function updateLevel(state) {
   const level = levelForBroken(broken);
   if (level <= state.level) return;
   state.level = level;
-  const ball = state.ball;
-  const current = Math.hypot(ball.vx, ball.vy);
-  if (current > 0) {
-    const k = levelSpeed(state) / current;
-    ball.vx *= k;
-    ball.vy *= k;
+  for (const ball of state.balls) {
+    const current = Math.hypot(ball.vx, ball.vy);
+    if (current > 0) {
+      const k = levelSpeed(state) / current;
+      ball.vx *= k;
+      ball.vy *= k;
+    }
   }
   state.events.push({ type: 'levelup' });
 }
@@ -229,17 +230,17 @@ function effectFrame(effect) {
 
 // Pega la pelota al centro de la paleta, quieta (fases start y ready).
 function attachBall(state) {
-  state.ball.x = state.paddle.x + CONFIG.paddle.w / 2;
-  state.ball.y = CONFIG.paddle.y - CONFIG.ball.r;
-  state.ball.vx = 0;
-  state.ball.vy = 0;
+  const ball = state.balls[0];
+  ball.x = state.paddle.x + CONFIG.paddle.w / 2;
+  ball.y = CONFIG.paddle.y - CONFIG.ball.r;
+  ball.vx = 0;
+  ball.vy = 0;
 }
 
 // Rebote de la pelota en la paleta. Solo cuenta si la pelota baja y su centro
 // sigue por encima de la mitad de la paleta (si no, ya pasó de largo).
-function collidePaddle(state) {
+function collidePaddle(state, ball) {
   const { w, h, y } = CONFIG.paddle;
-  const ball = state.ball;
   const rect = { x: state.paddle.x, y, w, h };
   if (ball.vy <= 0 || ball.y > y + h / 2 || !ballTouchesBrick(ball, rect)) return false;
   ball.y = y - CONFIG.ball.r;
@@ -258,8 +259,10 @@ function launch(state) {
   } else if (state.phase === 'ready') {
     const angle = (CONFIG.ball.launchAngleDeg * Math.PI) / 180;
     const speed = levelSpeed(state);
-    state.ball.vx = speed * Math.sin(angle);
-    state.ball.vy = -speed * Math.cos(angle);
+    for (const ball of state.balls) {
+      ball.vx = speed * Math.sin(angle);
+      ball.vy = -speed * Math.cos(angle);
+    }
     state.phase = 'playing';
   }
 }
@@ -293,20 +296,24 @@ function step(state, dt) {
   }
   if (state.phase !== 'playing') return;
 
-  state.ball.x += state.ball.vx * t;
-  state.ball.y += state.ball.vy * t;
+  for (const ball of state.balls) {
+    ball.x += ball.vx * t;
+    ball.y += ball.vy * t;
 
-  bounceWalls(state);
-  collidePaddle(state);
-  const broken = collideBricks(state);
-  if (broken) state.effects.push(createBrickEffect(broken));
+    bounceWalls(state, ball);
+    collidePaddle(state, ball);
+    const broken = collideBricks(state, ball);
+    if (broken) state.effects.push(createBrickEffect(broken));
+  }
+  state.balls = state.balls.filter((b) => !isBallLost(b));
 
   if (hasWon(state)) {
     state.phase = 'won';
-  } else if (isBallLost(state)) {
+  } else if (state.balls.length === 0) {
     state.lives -= 1;
     if (state.lives > 0) {
       state.phase = 'ready';
+      state.balls = [{ x: 0, y: 0, vx: 0, vy: 0 }];
       attachBall(state);
     } else {
       state.phase = 'lost';

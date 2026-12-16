@@ -106,14 +106,18 @@ function drawPaddle(s) {
 }
 
 function drawBall(s) {
+  for (const ball of s.balls) drawOneBall(ball);
+}
+
+function drawOneBall(ball) {
   const r = CONFIG.ball.r;
   const { sx, sy, sw, sh } = SPRITES.ball;
-  const x = Math.round(s.ball.x);
-  const y = Math.round(s.ball.y);
+  const x = Math.round(ball.x);
+  const y = Math.round(ball.y);
   if (drawSprite(ctx, sx, sy, sw, sh, x - r, y - r, 2 * r, 2 * r)) return;
   ctx.fillStyle = COLORS.ball;
   ctx.beginPath();
-  ctx.arc(s.ball.x, s.ball.y, r, 0, Math.PI * 2);
+  ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
   ctx.fill();
 }
 
