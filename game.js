@@ -97,10 +97,24 @@ function drawEffects(s) {
 }
 
 function drawPaddle(s) {
-  const { w, h, y } = CONFIG.paddle;
+  const { h, y } = CONFIG.paddle;
+  const w = paddleWidth(s);
   const { sx, sy, sw, sh } = SPRITES.paddle;
   const x = Math.round(s.paddle.x);
-  if (drawSprite(ctx, sx, sy, sw, sh, x, y, w, h)) return;
+  if (w === CONFIG.paddle.w) {
+    if (drawSprite(ctx, sx, sy, sw, sh, x, y, w, h)) return;
+  } else {
+    // Paleta ancha: tapa izquierda, centro estirado y tapa derecha (tapas a 2×, sin deformar).
+    const capSrc = SPRITES.paddleCap;
+    const cap = capSrc * 2;
+    const { sx: mx, sw: mw } = SPRITES.paddleMid;
+    if (spritesLoaded) {
+      drawSprite(ctx, sx, sy, capSrc, sh, x, y, cap, h);
+      drawSprite(ctx, mx, sy, mw, sh, x + cap, y, w - 2 * cap, h);
+      drawSprite(ctx, sx + sw - capSrc, sy, capSrc, sh, x + w - cap, y, cap, h);
+      return;
+    }
+  }
   ctx.fillStyle = COLORS.paddle;
   ctx.fillRect(x, y, w, h);
 }
@@ -192,6 +206,16 @@ function formatMultiplier(m) {
 function drawStatusBar(s) {
   const opts = { size: 13, color: COLORS.textDim };
   drawText(`Nivel ${s.level} ×${formatMultiplier(levelMultiplier(s))}`, 20, 9, { ...opts, align: 'left' });
+  // Efectos activos a la derecha del nivel, con los segundos restantes (hacia arriba).
+  ctx.font = `700 13px ${FONT}`;
+  let x = 20 + ctx.measureText(`Nivel ${s.level} ×${formatMultiplier(levelMultiplier(s))}`.toUpperCase()).width + 24;
+  for (const [key, label] of [['wide', 'Ancha'], ['slow', 'Lenta']]) {
+    if (s.timers[key] <= 0) continue;
+    const text = `${label} ${Math.ceil(s.timers[key])}s`;
+    drawText(text, x, 9, { ...opts, align: 'left', color: COLORS.accent });
+    ctx.font = `700 13px ${FONT}`;
+    x += ctx.measureText(text.toUpperCase()).width + 16;
+  }
   drawText(`Sonido: ${isMuted() ? 'no' : 'si'} (M)`, CONFIG.width - 20, 9, { ...opts, align: 'right' });
 }
 

@@ -266,12 +266,55 @@ function rollDrop(state, brick) {
   return capsule;
 }
 
+// Cambia el ancho de la paleta (por un cambio de timers.wide) conservando su centro
+// y dejándola dentro del canvas. `oldW` es el ancho antes del cambio.
+function resizePaddle(state, oldW) {
+  const w = paddleWidth(state);
+  const center = state.paddle.x + oldW / 2;
+  state.paddle.x = clamp(center - w / 2, 0, CONFIG.width - w);
+}
+
+// Reescala las pelotas en vuelo a ballSpeed(state), con su misma dirección.
+// Las pegadas a la paleta (velocidad 0) se ignoran.
+function rescaleBalls(state) {
+  for (const ball of state.balls) {
+    const current = Math.hypot(ball.vx, ball.vy);
+    if (current > 0) {
+      const k = ballSpeed(state) / current;
+      ball.vx *= k;
+      ball.vy *= k;
+    }
+  }
+}
+
 // Aplica el efecto de una cápsula atrapada y emite el evento 'powerup'.
 function applyPowerup(state, type) {
-  if (type === 'life') {
+  if (type === 'wide') {
+    const oldW = paddleWidth(state);
+    state.timers.wide = CONFIG.powerups.duration; // repetir reinicia, no suma
+    resizePaddle(state, oldW);
+  } else if (type === 'slow') {
+    state.timers.slow = CONFIG.powerups.duration;
+    rescaleBalls(state);
+  } else if (type === 'life') {
     state.lives = Math.min(CONFIG.powerups.maxLives, state.lives + 1);
   }
   state.events.push({ type: 'powerup' });
+}
+
+// Resta dt a cada temporizador activo (mínimo 0). Al expirar 'wide' la paleta
+// vuelve a su ancho normal (con su centro) y al expirar 'slow' las pelotas
+// vuelven a la velocidad del nivel.
+function updateTimers(state, dt) {
+  const t = state.timers;
+  if (t.wide > 0) {
+    t.wide = Math.max(0, t.wide - dt);
+    if (t.wide === 0) resizePaddle(state, CONFIG.powerups.wideWidth);
+  }
+  if (t.slow > 0) {
+    t.slow = Math.max(0, t.slow - dt);
+    if (t.slow === 0) rescaleBalls(state);
+  }
 }
 
 // Mueve las cápsulas, atrapa las que tocan la paleta y elimina las que pasaron
@@ -383,6 +426,7 @@ function step(state, dt) {
   if (state.phase === 'won' || state.phase === 'lost') state.powerups = [];
   if (state.phase !== 'playing') return;
 
+  updateTimers(state, t);
   for (const ball of state.balls) {
     ball.x += ball.vx * t;
     ball.y += ball.vy * t;
@@ -406,7 +450,9 @@ function step(state, dt) {
     if (state.lives > 0) {
       state.phase = 'ready';
       state.powerups = [];
+      const oldW = paddleWidth(state);
       state.timers = { wide: 0, slow: 0 };
+      resizePaddle(state, oldW);
       state.balls = [{ x: 0, y: 0, vx: 0, vy: 0 }];
       attachBall(state);
     } else {
@@ -436,6 +482,6 @@ if (typeof module !== 'undefined' && module.exports) {
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
     levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
-    pickType, rollDrop, updatePowerups, applyPowerup,
+    pickType, rollDrop, updatePowerups, applyPowerup, updateTimers,
   };
 }

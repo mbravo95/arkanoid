@@ -8,7 +8,7 @@ const {
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
   levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
-  pickType, rollDrop, updatePowerups, applyPowerup,
+  pickType, rollDrop, updatePowerups, applyPowerup, updateTimers,
 } = require('../logic.js');
 
 let passed = 0;
@@ -963,6 +963,131 @@ test('step: perder una vida borra las cápsulas; ganar y perder también', () =>
   w.powerups = [{ type: 'wide', x: 700, y: 100 }];
   step(w, 1 / 60);
   assert.deepStrictEqual(w.powerups, []);
+});
+
+// --- SPEC 04, paso 4: paleta ancha y pelota lenta ---
+
+const flying = (vx, vy) => ({ x: 400, y: 300, vx, vy });
+
+test('wide: la paleta pasa a 162 px con el mismo centro y a los 10 s vuelve a 108', () => {
+  const s = createState();
+  s.paddle.x = 300; // centro 354
+  applyPowerup(s, 'wide');
+  assert.strictEqual(paddleWidth(s), 162);
+  near(s.paddle.x + 81, 354);
+  updateTimers(s, 9.9);
+  assert.strictEqual(paddleWidth(s), 162);
+  updateTimers(s, 0.2);
+  assert.strictEqual(s.timers.wide, 0);
+  assert.strictEqual(paddleWidth(s), 108);
+  near(s.paddle.x + 54, 354);
+});
+
+test('wide: pegada al borde queda dentro del canvas al cambiar de ancho', () => {
+  const s = createState();
+  s.paddle.x = 0;
+  applyPowerup(s, 'wide');
+  assert.strictEqual(s.paddle.x, 0);
+  s.paddle.x = 800 - 162;
+  updateTimers(s, 11);
+  near(s.paddle.x, 665); // centro 719 - 54
+  const r = createState();
+  r.paddle.x = 800 - 108;
+  applyPowerup(r, 'wide');
+  near(r.paddle.x, 800 - 162);
+  movePaddle(r, 500);
+  near(r.paddle.x, 800 - 162);
+});
+
+test('slow: baja a 294 px/s en nivel 1, conserva la dirección y vuelve a 420 al expirar', () => {
+  const s = createState();
+  s.balls = [flying(100, -300)];
+  const ang = Math.atan2(100, 300);
+  applyPowerup(s, 'slow');
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 294, 1e-6);
+  near(Math.atan2(s.balls[0].vx, -s.balls[0].vy), ang);
+  updateTimers(s, 10.5);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 420, 1e-6);
+  near(Math.atan2(s.balls[0].vx, -s.balls[0].vy), ang);
+});
+
+test('slow: ignora las pelotas pegadas a la paleta', () => {
+  const s = createState();
+  applyPowerup(s, 'slow');
+  assert.deepStrictEqual([s.balls[0].vx, s.balls[0].vy], [0, 0]);
+});
+
+test('tomar dos cápsulas del mismo efecto deja el temporizador en 10, no en 20', () => {
+  const s = createState();
+  applyPowerup(s, 'wide');
+  applyPowerup(s, 'slow');
+  updateTimers(s, 4);
+  applyPowerup(s, 'wide');
+  applyPowerup(s, 'slow');
+  assert.strictEqual(s.timers.wide, 10);
+  assert.strictEqual(s.timers.slow, 10);
+});
+
+test('wide y slow pueden estar activas a la vez, cada una con su tiempo', () => {
+  const s = createState();
+  applyPowerup(s, 'wide');
+  updateTimers(s, 4);
+  applyPowerup(s, 'slow');
+  updateTimers(s, 7); // wide expira a los 10; slow lleva 7
+  assert.strictEqual(s.timers.wide, 0);
+  near(s.timers.slow, 3);
+  assert.strictEqual(paddleWidth(s), 108);
+});
+
+test('slow activa: subir de nivel deja 460 × 0,7 y rebotar en la paleta también', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.timers.slow = 5;
+  s.balls = [flying(0, -294)];
+  for (let i = 0; i < 9; i++) s.bricks[i].alive = false;
+  const b = s.bricks[9];
+  s.balls = [{ x: b.x + b.w / 2, y: b.y + b.h + 6, vx: 0, vy: -294 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.level, 2);
+  near(Math.hypot(s.balls[0].vx, s.balls[0].vy), 322, 1e-6);
+
+  const p = createState();
+  p.phase = 'playing';
+  p.level = 2;
+  p.timers.slow = 5;
+  p.balls = [{ x: p.paddle.x + 54, y: 550, vx: 0, vy: 300 }];
+  step(p, 1 / 60);
+  assert.ok(p.balls[0].vy < 0);
+  near(Math.hypot(p.balls[0].vx, p.balls[0].vy), 322, 1e-6);
+});
+
+test('step: los temporizadores bajan en playing y no en paused', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.balls = [flying(0, -100)];
+  s.timers = { wide: 5, slow: 5 };
+  step(s, 1 / 60);
+  assert.ok(s.timers.wide < 5 && s.timers.slow < 5);
+  const p = createState();
+  p.phase = 'paused';
+  p.timers = { wide: 5, slow: 5 };
+  step(p, 1 / 60);
+  assert.deepStrictEqual(p.timers, { wide: 5, slow: 5 });
+});
+
+test('perder una vida pone los temporizadores en 0 y la paleta vuelve a 108 con su centro', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.paddle.x = 300;
+  applyPowerup(s, 'wide');
+  applyPowerup(s, 'slow');
+  const center = s.paddle.x + 81;
+  s.balls = [{ x: 100, y: 700, vx: 0, vy: 420 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'ready');
+  assert.deepStrictEqual(s.timers, { wide: 0, slow: 0 });
+  assert.strictEqual(paddleWidth(s), 108);
+  near(s.paddle.x + 54, center);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

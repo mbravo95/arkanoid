@@ -15,6 +15,9 @@ const SPRITES = {
   rowY: [176, 256, 240, 192, 208],
   brick: { w: 32, h: 16 },
   paddle: { sx: 32, sy: 80, sw: 54, sh: 14 },
+  // Paleta ancha en tres trozos: tapas de 5 px (rojas) y un centro blanco de 19 px que se estira.
+  paddleCap: 5,
+  paddleMid: { sx: 37, sw: 19 },
   ball: { sx: 32, sy: 32, sw: 16, sh: 16 },
   life: { sx: 50, sy: 34, sw: 12, sh: 12 },
 };
