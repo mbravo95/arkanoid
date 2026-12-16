@@ -14,7 +14,7 @@ El MVP de [`specs/01-mvp-brick-bounce.md`](specs/01-mvp-brick-bounce.md) está *
 - 3 vidas, puntaje por fila (50, 40, 30, 20 y 10 puntos, de arriba hacia abajo), victoria y derrota.
 - Pantalla de inicio, pausa y pantallas de victoria y derrota con reinicio.
 - Récord guardado en `localStorage`, con respaldo en memoria si el navegador lo bloquea.
-- Lógica pura separada del navegador y cubierta por 65 pruebas en Node.
+- Lógica pura separada del navegador y cubierta por pruebas en Node (88 en total con las specs siguientes).
 
 La spec [`specs/02-animacion-destruccion-ladrillos.md`](specs/02-animacion-destruccion-ladrillos.md) suma:
 
@@ -23,7 +23,20 @@ La spec [`specs/02-animacion-destruccion-ladrillos.md`](specs/02-animacion-destr
 - HUD y pantallas con tipografía monoespaciada y los colores de la hoja.
 - Respaldo: si la imagen no carga, el juego se ve y se juega con rectángulos de color.
 
-Fuera del MVP, pendiente para otras specs: power-ups, varios niveles y ladrillos resistentes, sonido, control táctil y tabla de récords.
+La spec [`specs/03-audio-y-dificultad-progresiva.md`](specs/03-audio-y-dificultad-progresiva.md) suma:
+
+- Sonido: `ball-bounce.mp3` al rebotar en paredes, techo y paleta, y `break-sound.mp3` al romper un ladrillo. Suena un solo sonido a la vez (uno nuevo corta el anterior). Con `M` se silencia y se reactiva; el estado se guarda en `localStorage`. Si el audio falla, el juego sigue sin sonido.
+- Dificultad progresiva: 4 niveles que suben solos según los ladrillos rotos, con velocidad de pelota y multiplicador de puntaje propios (tabla abajo). El nivel no baja al perder una vida y vuelve al 1 al reiniciar.
+- HUD con el nivel (`NIVEL 2 ×1,5`) y el estado del sonido (`SONIDO: SI (M)`).
+
+| Nivel | Ladrillos rotos | Velocidad de la pelota | Multiplicador de puntaje |
+| ----- | --------------- | ---------------------- | ------------------------ |
+| 1     | 0 a 9           | 420 px/s               | ×1                       |
+| 2     | 10 a 19         | 460 px/s               | ×1,5                     |
+| 3     | 20 a 34         | 500 px/s               | ×2                       |
+| 4     | 35 a 50         | 540 px/s               | ×3                       |
+
+Fuera de lo implementado, pendiente para otras specs: power-ups, varios niveles de mapa y ladrillos resistentes, selector de dificultad, sonidos de victoria y derrota, música, control táctil y tabla de récords.
 
 ## Cómo jugar
 
@@ -34,6 +47,7 @@ Abrí `index.html` con doble clic (o servilo con cualquier servidor estático).
 | Mover la paleta                | Flechas, `A`/`D` o mouse             |
 | Empezar y lanzar la pelota     | Espacio o clic                       |
 | Pausar y reanudar              | `P`                                  |
+| Silenciar o activar el sonido  | `M`                                  |
 | Reiniciar tras ganar o perder  | Espacio o Enter                      |
 
 Antes de lanzar, la pelota acompaña a la paleta. Si la pelota cae por el borde inferior perdés una vida; con la tercera pérdida termina la partida. Ganás al romper los 50 ladrillos.
@@ -41,14 +55,15 @@ Antes de lanzar, la pelota acompaña a la paleta. Si la pelota cae por el borde 
 ## Estructura
 
 ```
-index.html          Página con el <canvas id="game"> (800×600). Carga logic.js, sprites.js y game.js, en ese orden
+index.html          Página con el <canvas id="game"> (800×600). Carga logic.js, sprites.js, audio.js y game.js, en ese orden
 style.css           Fondo, centrado del canvas, tipografía y image-rendering del canvas
-logic.js            Constantes (CONFIG), estado y reglas puras, sin DOM (incluye los efectos de destrucción)
+logic.js            Constantes (CONFIG), estado y reglas puras, sin DOM (incluye los efectos de destrucción, los niveles de dificultad y los eventos de sonido)
 sprites.js          Carga de la hoja de sprites y mapa de coordenadas (solo navegador)
+audio.js            Sonidos (playSound) y silencio (toggleMute, isMuted) (solo navegador)
 game.js             Canvas, dibujo, teclado y mouse, bucle, localStorage y pausa
 tests/logic.test.js Pruebas de logic.js con node:assert
 specs/              Especificaciones del proyecto
-assets/             spritesheet-breakout.png (el juego la usa). spritesheet.js y los sonidos no se usan
+assets/             spritesheet-breakout.png y sounds/ball-bounce.mp3 y break-sound.mp3 (el juego los usa). spritesheet.js no se usa
 ```
 
 Son scripts clásicos (sin módulos ES) porque `file://` bloquea los módulos. `logic.js` exporta con `module.exports` si existe, así que funciona tanto en el navegador como en Node.
@@ -61,7 +76,9 @@ Son scripts clásicos (sin módulos ES) porque `file://` bloquea los módulos. `
 - Fases del estado: `start`, `ready`, `playing`, `paused`, `won`, `lost`.
 - Pixel art a escala 2× entera, con `imageSmoothingEnabled = false`. Las coordenadas de la hoja viven en `sprites.js`, no en `logic.js`.
 - Los efectos de destrucción son datos puros en `state.effects` (`{ row, x, y, age }`). `effectFrame` calcula el cuadro y `game.js` solo lo dibuja.
-- Clave del récord en `localStorage`: `brickbounce:highscore:v1`.
+- Los niveles de dificultad viven en `CONFIG.difficulty`. `state.level` (1 a 4) se deriva de los ladrillos rotos y nunca baja. El ladrillo que provoca la subida puntúa con el multiplicador anterior.
+- `logic.js` avisa de lo que pasó en cada paso con `state.events` (`bounce`, `break`, `levelup`), que `step` vacía al empezar. `game.js` los lee y llama a `playSound`; `logic.js` nunca toca el audio.
+- Clave del récord en `localStorage`: `brickbounce:highscore:v1`. Clave del silencio: `brickbounce:muted:v1` (`'1'` o `'0'`).
 - Las reglas nuevas van en `logic.js` con su prueba; `game.js` solo las conecta con el navegador.
 
 ## Pruebas

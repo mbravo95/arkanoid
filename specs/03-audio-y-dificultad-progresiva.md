@@ -1,6 +1,6 @@
 # SPEC 03 — Audio de rebote y rotura, y dificultad progresiva por ladrillos rotos
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01, SPEC 02
 > **Date:** 2026-12-16
 > **Objective:** Reproducir los sonidos `ball-bounce.mp3` y `break-sound.mp3` en los rebotes y roturas (con mute en la tecla `M`) y hacer que la velocidad de la pelota y el multiplicador de puntaje suban solos en 4 niveles según los ladrillos rotos.
@@ -108,25 +108,25 @@ Convenciones: las de SPEC 01 (píxeles, segundos, px/s, ángulo desde la vertica
 
 ## Criterios de aceptación
 
-- [ ] `node tests/logic.test.js` termina con código de salida 0.
-- [ ] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
-- [ ] La pelota rebota en una pared, el techo o la paleta y se oye `ball-bounce.mp3`.
-- [ ] Al romper un ladrillo se oye `break-sound.mp3` y no se oye además el de rebote.
-- [ ] Con `M` el sonido se silencia y se reactiva en cualquier fase, y el HUD muestra `SONIDO: NO` / `SONIDO: SI`.
-- [ ] Tras silenciar y recargar la página, el sonido sigue silenciado.
-- [ ] Con los archivos `.mp3` inexistentes o bloqueados el juego se juega igual, sin sonido y sin errores en la consola.
-- [ ] Con `localStorage` bloqueado, `M` sigue funcionando durante la sesión.
-- [ ] En `paused` no suena nada.
-- [ ] El juego empieza en `NIVEL 1 ×1` y la pelota se lanza a 420 px/s, igual que antes.
-- [ ] Al romper el ladrillo 10, 20 y 35 el HUD pasa a `NIVEL 2 ×1,5`, `NIVEL 3 ×2` y `NIVEL 4 ×3`.
-- [ ] Las velocidades totales de la pelota en los niveles 1 a 4 son 420, 460, 500 y 540 px/s (`Math.hypot(ball.vx, ball.vy)` en la consola).
-- [ ] Un ladrillo de la fila 0 suma 50, 75, 100 y 150 puntos en los niveles 1 a 4.
-- [ ] El puntaje es siempre un número entero.
-- [ ] Perder una vida no baja el nivel, y la pelota relanzada sale con la velocidad de ese nivel.
-- [ ] Reiniciar con Espacio o Enter vuelve a `NIVEL 1 ×1` y a 420 px/s.
-- [ ] Subir de nivel no cambia la dirección de la pelota en vuelo.
-- [ ] Vidas, victoria, derrota, pausa y animación de destrucción se comportan igual que en SPEC 01 y SPEC 02.
-- [ ] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
+- [X] `node tests/logic.test.js` termina con código de salida 0.
+- [X] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
+- [X] La pelota rebota en una pared, el techo o la paleta y se oye `ball-bounce.mp3`.
+- [X] Al romper un ladrillo se oye `break-sound.mp3` y no se oye además el de rebote.
+- [X] Con `M` el sonido se silencia y se reactiva en cualquier fase, y el HUD muestra `SONIDO: NO` / `SONIDO: SI`.
+- [X] Tras silenciar y recargar la página, el sonido sigue silenciado.
+- [X] Con los archivos `.mp3` inexistentes o bloqueados el juego se juega igual, sin sonido y sin errores en la consola.
+- [X] Con `localStorage` bloqueado, `M` sigue funcionando durante la sesión.
+- [X] En `paused` no suena nada.
+- [X] El juego empieza en `NIVEL 1 ×1` y la pelota se lanza a 420 px/s, igual que antes.
+- [X] Al romper el ladrillo 10, 20 y 35 el HUD pasa a `NIVEL 2 ×1,5`, `NIVEL 3 ×2` y `NIVEL 4 ×3`.
+- [X] Las velocidades totales de la pelota en los niveles 1 a 4 son 420, 460, 500 y 540 px/s (`Math.hypot(ball.vx, ball.vy)` en la consola).
+- [X] Un ladrillo de la fila 0 suma 50, 75, 100 y 150 puntos en los niveles 1 a 4.
+- [X] El puntaje es siempre un número entero.
+- [X] Perder una vida no baja el nivel, y la pelota relanzada sale con la velocidad de ese nivel.
+- [X] Reiniciar con Espacio o Enter vuelve a `NIVEL 1 ×1` y a 420 px/s.
+- [X] Subir de nivel no cambia la dirección de la pelota en vuelo.
+- [X] Vidas, victoria, derrota, pausa y animación de destrucción se comportan igual que en SPEC 01 y SPEC 02.
+- [X] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
 
 ## Decisiones tomadas y descartadas
 
