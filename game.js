@@ -78,6 +78,18 @@ function drawBricks(s) {
   }
 }
 
+// Animación de destrucción: cada efecto dibuja, en el lugar del ladrillo roto, el
+// cuadro que le toca según su edad (effectFrame, en logic.js) y el color de su fila.
+// Sin la hoja de sprites no hay animación: el ladrillo roto simplemente desaparece.
+function drawEffects(s) {
+  const { w, h } = CONFIG.bricks;
+  const { w: sw, h: sh } = SPRITES.brick;
+  for (const e of s.effects) {
+    const sx = SPRITES.explosionX[effectFrame(e)];
+    drawSprite(ctx, sx, SPRITES.rowY[e.row], sw, sh, e.x, e.y, w, h);
+  }
+}
+
 function drawPaddle(s) {
   const { w, h, y } = CONFIG.paddle;
   const { sx, sy, sw, sh } = SPRITES.paddle;
@@ -172,6 +184,7 @@ function drawPhaseScreen(s) {
 function render(s) {
   drawBackground();
   drawBricks(s);
+  drawEffects(s);
   drawPaddle(s);
   drawBall(s);
   drawHud(s);
