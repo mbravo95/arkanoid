@@ -1,6 +1,6 @@
 # SPEC 04 — Power-ups que caen de los ladrillos: paleta ancha, multibola, pelota lenta y vida extra
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01, SPEC 02, SPEC 03
 > **Date:** 2026-12-16
 > **Objective:** Al romper un ladrillo hay un 15% de probabilidad de que caiga una cápsula que, al atraparla con la paleta, activa uno de cuatro power-ups: paleta ancha, multibola, pelota lenta o vida extra.
@@ -149,28 +149,28 @@ Archivos que cambian:
 
 ## Criterios de aceptación
 
-- [ ] `node tests/logic.test.js` termina con código de salida 0.
-- [ ] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
-- [ ] Con `state.rng = () => 0.99`, romper ladrillos nunca suelta cápsulas.
-- [ ] Con `state.rng = () => 0`, cada ladrillo roto suelta una cápsula `A` (paleta ancha) centrada en el ladrillo.
-- [ ] `pickType` devuelve `wide` para `0` y `0,29`, `multi` para `0,3` y `0,59`, `slow` para `0,6` y `0,89`, y `life` para `0,9` y `0,99`.
-- [ ] La cápsula cae a 150 px/s, se ve con su letra y su color, y desaparece al pasar el borde inferior sin quitar vidas ni puntos.
-- [ ] Atrapar una cápsula con la paleta la elimina y activa su efecto; una cápsula que pasa por el lado de la paleta sin tocarla no.
-- [ ] Paleta ancha: `paddleWidth(state)` es 162 durante 10 s y luego 108; el centro de la paleta no se mueve al cambiar el ancho; la paleta no sale del canvas ni con el mouse ni con el teclado.
-- [ ] Con la paleta ancha se dibuja una paleta de 162 px de ancho con las tapas del sprite, sin deformar las tapas ni usar suavizado.
-- [ ] Pelota lenta: en nivel 1 la velocidad total (`Math.hypot(vx, vy)`) es 294 px/s durante 10 s y luego 420; la dirección no cambia al reescalar.
-- [ ] Con pelota lenta activa, subir de nivel deja la velocidad en la del nuevo nivel × 0,7, y rebotar en la paleta también.
-- [ ] Tomar una segunda cápsula del mismo efecto temporal deja su temporizador en 10 s, no en 20.
-- [ ] Ancha y lenta pueden estar activas a la vez, cada una con su tiempo, y el HUD muestra `ANCHA n s` y `LENTA n s` mientras estén activas y nada cuando no.
-- [ ] Multibola: con una pelota en vuelo quedan 3, las dos nuevas a ±20° de la original y con su misma velocidad total; nunca hay más de 6.
-- [ ] Con varias pelotas en juego, perder una no quita vida; perder la última quita una vida y relanza con una sola pelota pegada a la paleta.
-- [ ] Vida extra suma 1 vida y nunca pasa de 5; el HUD dibuja hasta 5 pelotitas.
-- [ ] Al perder una vida se borran las cápsulas en caída y los temporizadores, y la paleta vuelve a 108 px.
-- [ ] Con `P` en medio de la caída de una cápsula y de un efecto activo, ambos quedan quietos y continúan al reanudar.
-- [ ] Al ganar o perder no quedan cápsulas en pantalla; al reiniciar con Espacio o Enter el estado vuelve a una pelota, 3 vidas, sin cápsulas ni temporizadores y paleta de 108 px.
-- [ ] Atrapar una cápsula agrega un evento `powerup` a `state.events` y no reproduce ningún sonido nuevo.
-- [ ] Rebotes, rotura, mute, niveles de dificultad (420, 460, 500 y 540 px/s y ×1, ×1,5, ×2, ×3), puntaje, victoria, derrota, pausa y animación de destrucción se comportan igual que en SPEC 03 cuando no hay power-ups.
-- [ ] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
+- [X] `node tests/logic.test.js` termina con código de salida 0.
+- [X] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
+- [X] Con `state.rng = () => 0.99`, romper ladrillos nunca suelta cápsulas.
+- [X] Con `state.rng = () => 0`, cada ladrillo roto suelta una cápsula `A` (paleta ancha) centrada en el ladrillo.
+- [X] `pickType` devuelve `wide` para `0` y `0,29`, `multi` para `0,3` y `0,59`, `slow` para `0,6` y `0,89`, y `life` para `0,9` y `0,99`.
+- [X] La cápsula cae a 150 px/s, se ve con su letra y su color, y desaparece al pasar el borde inferior sin quitar vidas ni puntos.
+- [X] Atrapar una cápsula con la paleta la elimina y activa su efecto; una cápsula que pasa por el lado de la paleta sin tocarla no.
+- [X] Paleta ancha: `paddleWidth(state)` es 162 durante 10 s y luego 108; el centro de la paleta no se mueve al cambiar el ancho; la paleta no sale del canvas ni con el mouse ni con el teclado.
+- [X] Con la paleta ancha se dibuja una paleta de 162 px de ancho con las tapas del sprite, sin deformar las tapas ni usar suavizado.
+- [X] Pelota lenta: en nivel 1 la velocidad total (`Math.hypot(vx, vy)`) es 294 px/s durante 10 s y luego 420; la dirección no cambia al reescalar.
+- [X] Con pelota lenta activa, subir de nivel deja la velocidad en la del nuevo nivel × 0,7, y rebotar en la paleta también.
+- [X] Tomar una segunda cápsula del mismo efecto temporal deja su temporizador en 10 s, no en 20.
+- [X] Ancha y lenta pueden estar activas a la vez, cada una con su tiempo, y el HUD muestra `ANCHA n s` y `LENTA n s` mientras estén activas y nada cuando no.
+- [X] Multibola: con una pelota en vuelo quedan 3, las dos nuevas a ±20° de la original y con su misma velocidad total; nunca hay más de 6.
+- [X] Con varias pelotas en juego, perder una no quita vida; perder la última quita una vida y relanza con una sola pelota pegada a la paleta.
+- [X] Vida extra suma 1 vida y nunca pasa de 5; el HUD dibuja hasta 5 pelotitas.
+- [X] Al perder una vida se borran las cápsulas en caída y los temporizadores, y la paleta vuelve a 108 px.
+- [X] Con `P` en medio de la caída de una cápsula y de un efecto activo, ambos quedan quietos y continúan al reanudar.
+- [X] Al ganar o perder no quedan cápsulas en pantalla; al reiniciar con Espacio o Enter el estado vuelve a una pelota, 3 vidas, sin cápsulas ni temporizadores y paleta de 108 px.
+- [X] Atrapar una cápsula agrega un evento `powerup` a `state.events` y no reproduce ningún sonido nuevo.
+- [X] Rebotes, rotura, mute, niveles de dificultad (420, 460, 500 y 540 px/s y ×1, ×1,5, ×2, ×3), puntaje, victoria, derrota, pausa y animación de destrucción se comportan igual que en SPEC 03 cuando no hay power-ups.
+- [X] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
 
 ## Decisiones tomadas y descartadas
 

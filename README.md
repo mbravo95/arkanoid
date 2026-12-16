@@ -14,7 +14,7 @@ El MVP de [`specs/01-mvp-brick-bounce.md`](specs/01-mvp-brick-bounce.md) está *
 - 3 vidas, puntaje por fila (50, 40, 30, 20 y 10 puntos, de arriba hacia abajo), victoria y derrota.
 - Pantalla de inicio, pausa y pantallas de victoria y derrota con reinicio.
 - Récord guardado en `localStorage`, con respaldo en memoria si el navegador lo bloquea.
-- Lógica pura separada del navegador y cubierta por pruebas en Node (88 en total con las specs siguientes).
+- Lógica pura separada del navegador y cubierta por pruebas en Node (119 en total con las specs siguientes).
 
 La spec [`specs/02-animacion-destruccion-ladrillos.md`](specs/02-animacion-destruccion-ladrillos.md) suma:
 
@@ -36,7 +36,23 @@ La spec [`specs/03-audio-y-dificultad-progresiva.md`](specs/03-audio-y-dificulta
 | 3     | 20 a 34         | 500 px/s               | ×2                       |
 | 4     | 35 a 50         | 540 px/s               | ×3                       |
 
-Fuera de lo implementado, pendiente para otras specs: power-ups, varios niveles de mapa y ladrillos resistentes, selector de dificultad, sonidos de victoria y derrota, música, control táctil y tabla de récords.
+La spec [`specs/04-power-ups.md`](specs/04-power-ups.md) suma power-ups:
+
+- Al romper un ladrillo hay un 15% de probabilidad de soltar una cápsula en su centro. Cae a 150 px/s; si la paleta la toca se activa el power-up, y si llega al borde inferior desaparece sin penalización. Atraparla no da puntos.
+- Tipo al azar con pesos 30/30/30/10:
+
+| Cápsula | Power-up     | Efecto                                                                                          |
+| ------- | ------------ | ----------------------------------------------------------------------------------------------- |
+| `A`     | Paleta ancha | La paleta pasa de 108 a 162 px durante 10 s (conserva su centro).                               |
+| `M`     | Multibola    | Cada pelota en vuelo se divide en 3 (la original y dos a ±20°), con tope de 6 pelotas.          |
+| `L`     | Pelota lenta | La velocidad de las pelotas se multiplica por 0,7 durante 10 s (se combina con el nivel).       |
+| `V`     | Vida extra   | Suma 1 vida, con tope de 5.                                                                     |
+
+- Ancha y lenta pueden estar activas a la vez, cada una con su tiempo; tomar otra del mismo tipo reinicia a 10 s (no suma). El HUD muestra `ANCHA n s` y `LENTA n s` junto al nivel.
+- Cápsulas y temporizadores se congelan en pausa. Al perder una vida se borran las cápsulas y los efectos; la vida solo se pierde cuando cae la última pelota.
+- La paleta ancha se dibuja con tres trozos del sprite (tapa, centro estirado, tapa) y las cápsulas con el canvas, sin sprites nuevos. Atrapar una cápsula emite el evento `powerup`, que por ahora no suena.
+
+Fuera de lo implementado, pendiente para otras specs: más power-ups (láser, pelota de fuego, negativos) y sonido para ellos, varios niveles de mapa y ladrillos resistentes, selector de dificultad, sonidos de victoria y derrota, música, control táctil y tabla de récords.
 
 ## Cómo jugar
 
@@ -50,15 +66,15 @@ Abrí `index.html` con doble clic (o servilo con cualquier servidor estático).
 | Silenciar o activar el sonido  | `M`                                  |
 | Reiniciar tras ganar o perder  | Espacio o Enter                      |
 
-Antes de lanzar, la pelota acompaña a la paleta. Si la pelota cae por el borde inferior perdés una vida; con la tercera pérdida termina la partida. Ganás al romper los 50 ladrillos.
+Antes de lanzar, la pelota acompaña a la paleta. Si cae la última pelota por el borde inferior perdés una vida; con la tercera pérdida termina la partida (la vida extra puede subirlas hasta 5). Ganás al romper los 50 ladrillos.
 
 ## Estructura
 
 ```
 index.html          Página con el <canvas id="game"> (800×600). Carga logic.js, sprites.js, audio.js y game.js, en ese orden
 style.css           Fondo, centrado del canvas, tipografía y image-rendering del canvas
-logic.js            Constantes (CONFIG), estado y reglas puras, sin DOM (incluye los efectos de destrucción, los niveles de dificultad y los eventos de sonido)
-sprites.js          Carga de la hoja de sprites y mapa de coordenadas (solo navegador)
+logic.js            Constantes (CONFIG), estado y reglas puras, sin DOM (incluye los efectos de destrucción, los niveles de dificultad, los power-ups y los eventos de sonido)
+sprites.js          Carga de la hoja de sprites y mapa de coordenadas, incluidas las piezas de la paleta ancha (solo navegador)
 audio.js            Sonidos (playSound) y silencio (toggleMute, isMuted) (solo navegador)
 game.js             Canvas, dibujo, teclado y mouse, bucle, localStorage y pausa
 tests/logic.test.js Pruebas de logic.js con node:assert
@@ -77,8 +93,11 @@ Son scripts clásicos (sin módulos ES) porque `file://` bloquea los módulos. `
 - Pixel art a escala 2× entera, con `imageSmoothingEnabled = false`. Las coordenadas de la hoja viven en `sprites.js`, no en `logic.js`.
 - Los efectos de destrucción son datos puros en `state.effects` (`{ row, x, y, age }`). `effectFrame` calcula el cuadro y `game.js` solo lo dibuja.
 - Los niveles de dificultad viven en `CONFIG.difficulty`. `state.level` (1 a 4) se deriva de los ladrillos rotos y nunca baja. El ladrillo que provoca la subida puntúa con el multiplicador anterior.
-- `logic.js` avisa de lo que pasó en cada paso con `state.events` (`bounce`, `break`, `levelup`), que `step` vacía al empezar. `game.js` los lee y llama a `playSound`; `logic.js` nunca toca el audio.
+- `logic.js` avisa de lo que pasó en cada paso con `state.events` (`bounce`, `break`, `levelup`, `powerup`), que `step` vacía al empezar. `game.js` los lee y llama a `playSound`; `logic.js` nunca toca el audio.
 - Clave del récord en `localStorage`: `brickbounce:highscore:v1`. Clave del silencio: `brickbounce:muted:v1` (`'1'` o `'0'`).
+- Power-ups: `CONFIG.powerups` (probabilidad, velocidades, tamaños, duración, topes y tipos con sus pesos, letras y colores).
+- El estado guarda `state.balls` (lista de pelotas, siempre al menos una), `state.powerups` (cápsulas en caída `{ type, x, y }`), `state.timers` (`{ wide, slow }`, segundos restantes; 0 = inactivo) y `state.rng` (fuente de azar, `Math.random` por defecto; las pruebas la reemplazan por una secuencia fija). Como `rng` es una función, el estado no es un dato serializable.
+- El ancho de la paleta sale de `paddleWidth(state)` y la velocidad de la pelota de `ballSpeed(state)` (nivel × 0,7 con el efecto lento); no se usan `CONFIG.paddle.w` ni `levelSpeed` directamente en las reglas.
 - Las reglas nuevas van en `logic.js` con su prueba; `game.js` solo las conecta con el navegador.
 
 ## Pruebas
