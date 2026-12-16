@@ -8,7 +8,7 @@ const {
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
   levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
-  pickType, rollDrop, updatePowerups, applyPowerup, updateTimers,
+  pickType, rollDrop, updatePowerups, applyPowerup, updateTimers, splitBalls,
 } = require('../logic.js');
 
 let passed = 0;
@@ -1088,6 +1088,106 @@ test('perder una vida pone los temporizadores en 0 y la paleta vuelve a 108 con 
   assert.deepStrictEqual(s.timers, { wide: 0, slow: 0 });
   assert.strictEqual(paddleWidth(s), 108);
   near(s.paddle.x + 54, center);
+});
+
+// --- SPEC 04, paso 5: multibola ---
+
+const angleOf = (b) => Math.atan2(b.vx, -b.vy);
+const rad = (deg) => (deg * Math.PI) / 180;
+
+test('multi: con una pelota en vuelo quedan 3, las nuevas a ±20° y con la misma velocidad', () => {
+  const s = createState();
+  s.balls = [{ x: 300, y: 200, vx: 100, vy: -300 }];
+  const a0 = angleOf(s.balls[0]);
+  const speed = Math.hypot(100, 300);
+  applyPowerup(s, 'multi');
+  assert.strictEqual(s.balls.length, 3);
+  near(angleOf(s.balls[1]), a0 + rad(20), 1e-9);
+  near(angleOf(s.balls[2]), a0 - rad(20), 1e-9);
+  for (const b of s.balls) {
+    near(Math.hypot(b.vx, b.vy), speed, 1e-9);
+    assert.strictEqual(b.x, 300);
+    assert.strictEqual(b.y, 200);
+  }
+  assert.deepStrictEqual(s.balls[0], { x: 300, y: 200, vx: 100, vy: -300 }); // la original no cambia
+});
+
+test('multi: con 3 pelotas quedan 6 y con 6 no agrega ninguna', () => {
+  const s = createState();
+  s.balls = [flying(0, -300), flying(50, -300), flying(-50, -300)];
+  splitBalls(s);
+  assert.strictEqual(s.balls.length, 6);
+  splitBalls(s);
+  assert.strictEqual(s.balls.length, 6);
+});
+
+test('multi: con 5 pelotas agrega solo 1 (la rotada +20°)', () => {
+  const s = createState();
+  s.balls = [flying(0, -300), flying(0, -300), flying(0, -300), flying(0, -300), flying(0, -300)];
+  splitBalls(s);
+  assert.strictEqual(s.balls.length, 6);
+  near(angleOf(s.balls[5]), rad(20), 1e-9);
+});
+
+test('multi: las pelotas pegadas a la paleta no se dividen', () => {
+  const s = createState();
+  splitBalls(s);
+  assert.strictEqual(s.balls.length, 1);
+  s.balls = [flying(0, -300), { x: 400, y: 552, vx: 0, vy: 0 }];
+  splitBalls(s);
+  assert.strictEqual(s.balls.length, 4); // solo se divide la que vuela
+});
+
+test('multi: emite el evento powerup', () => {
+  const s = createState();
+  s.balls = [flying(0, -300)];
+  applyPowerup(s, 'multi');
+  assert.deepStrictEqual(s.events, [{ type: 'powerup' }]);
+});
+
+test('perder una pelota con otras en juego no quita vida; perder la última sí', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.balls = [{ x: 100, y: 700, vx: 0, vy: 420 }, flying(0, -100)];
+  step(s, 1 / 60);
+  assert.strictEqual(s.balls.length, 1);
+  assert.strictEqual(s.lives, 3);
+  assert.strictEqual(s.phase, 'playing');
+  s.balls = [{ x: 100, y: 700, vx: 0, vy: 420 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.lives, 2);
+  assert.strictEqual(s.phase, 'ready');
+  assert.strictEqual(s.balls.length, 1);
+  assert.deepStrictEqual([s.balls[0].vx, s.balls[0].vy], [0, 0]);
+});
+
+test('dos pelotas sobre el mismo ladrillo en el mismo paso lo rompen una vez y el puntaje suma una vez', () => {
+  const s = createState();
+  s.phase = 'playing';
+  const b = s.bricks[44]; // fila 4: 10 puntos
+  const ball = () => ({ x: b.x + b.w / 2, y: b.y + b.h + 6, vx: 0, vy: -300 });
+  s.balls = [ball(), ball()];
+  s.rng = () => 0.99;
+  step(s, 1 / 60);
+  assert.strictEqual(b.alive, false);
+  assert.strictEqual(s.score, 10);
+  assert.strictEqual(s.events.filter((e) => e.type === 'break').length, 1);
+  assert.strictEqual(s.effects.length, 1);
+});
+
+test('subir de nivel reescala todas las pelotas en vuelo', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.rng = () => 0.99;
+  for (let i = 0; i < 9; i++) s.bricks[i].alive = false;
+  const b = s.bricks[9];
+  s.balls = [
+    { x: b.x + b.w / 2, y: b.y + b.h + 6, vx: 0, vy: -420 },
+    { x: 100, y: 400, vx: 100, vy: 200 },
+  ];
+  step(s, 1 / 60);
+  assert.strictEqual(s.level, 2);
+  for (const ball of s.balls) near(Math.hypot(ball.vx, ball.vy), 460, 1e-6);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

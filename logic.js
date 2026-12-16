@@ -287,6 +287,23 @@ function rescaleBalls(state) {
   }
 }
 
+// Multibola: por cada pelota en vuelo (la lista tal como estaba) agrega dos copias
+// con la dirección girada +splitAngleDeg y −splitAngleDeg, misma posición y misma
+// velocidad total. Se detiene al llegar a maxBalls. Las pegadas a la paleta no se dividen.
+function splitBalls(state) {
+  const { splitAngleDeg, maxBalls } = CONFIG.powerups;
+  const delta = (splitAngleDeg * Math.PI) / 180;
+  for (const ball of [...state.balls]) {
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (speed === 0) continue;
+    const angle = Math.atan2(ball.vx, -ball.vy); // desde la vertical, positivo a la derecha
+    for (const a of [angle + delta, angle - delta]) {
+      if (state.balls.length >= maxBalls) return;
+      state.balls.push({ x: ball.x, y: ball.y, vx: speed * Math.sin(a), vy: -speed * Math.cos(a) });
+    }
+  }
+}
+
 // Aplica el efecto de una cápsula atrapada y emite el evento 'powerup'.
 function applyPowerup(state, type) {
   if (type === 'wide') {
@@ -296,6 +313,8 @@ function applyPowerup(state, type) {
   } else if (type === 'slow') {
     state.timers.slow = CONFIG.powerups.duration;
     rescaleBalls(state);
+  } else if (type === 'multi') {
+    splitBalls(state);
   } else if (type === 'life') {
     state.lives = Math.min(CONFIG.powerups.maxLives, state.lives + 1);
   }
@@ -482,6 +501,6 @@ if (typeof module !== 'undefined' && module.exports) {
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
     levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
-    pickType, rollDrop, updatePowerups, applyPowerup, updateTimers,
+    pickType, rollDrop, updatePowerups, applyPowerup, updateTimers, splitBalls,
   };
 }
