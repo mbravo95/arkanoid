@@ -1,6 +1,6 @@
 # SPEC 02 — Animación de destrucción de ladrillos con los sprites de la hoja
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01
 > **Date:** 2026-12-15
 > **Objective:** Al romperse, cada ladrillo reproduce en 0,4 s los 6 cuadros de destrucción de `assets/spritesheet-breakout.png`, y ladrillos, paleta, pelota y HUD se dibujan con ese mismo pixel art a escala 2×.
@@ -139,25 +139,25 @@ Archivos que cambian:
 
 ## Criterios de aceptación
 
-- [ ] `node tests/logic.test.js` termina con código de salida 0.
-- [ ] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
-- [ ] El primer ladrillo está en `x = 53, y = 60` con tamaño 64×32, y el último de la grilla en `x = 683, y = 212`.
-- [ ] La grilla sigue teniendo 50 ladrillos en 10 columnas y 5 filas.
-- [ ] Las filas se ven, de arriba abajo, en rojo, naranja, amarillo, verde y azul, con borde negro y grietas (no rectángulos lisos).
-- [ ] La paleta mide 108×28, arranca centrada en `x = 346` y se dibuja con el sprite de la hoja.
-- [ ] La pelota se dibuja con su sprite de 16×16 y su velocidad total sigue en 420 px/s.
-- [ ] Al romper un ladrillo se ve en su lugar la secuencia de 6 cuadros de destrucción, en el color de su fila.
-- [ ] A los 0,4 s del golpe el efecto ya no se ve, y `state.effects` (en la consola) no contiene ese efecto.
-- [ ] Con `P` en medio de una animación, el cuadro queda quieto. Al reanudar, continúa.
-- [ ] Al perder la pelota justo después de romper un ladrillo, la animación termina en `ready`.
-- [ ] Al romper el último ladrillo, la pantalla de victoria aparece de inmediato y la animación termina debajo de ella.
-- [ ] Reiniciar con Espacio o Enter deja `state.effects` vacío.
-- [ ] El HUD muestra las vidas con el sprite de pelotita y el puntaje y el récord en tipografía monoespaciada.
-- [ ] La pantalla de inicio muestra el crédito "Arte: Petraheim", y el `README.md` también.
-- [ ] Con la imagen bloqueada o inexistente, el juego se ve y se juega como en SPEC 01 (rectángulos de color).
-- [ ] Los sprites se ven nítidos, sin suavizado, también cuando el canvas se escala por CSS.
-- [ ] Puntaje por fila (50, 40, 30, 20, 10), vidas, victoria y derrota se comportan igual que en SPEC 01.
-- [ ] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
+- [X] `node tests/logic.test.js` termina con código de salida 0.
+- [X] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
+- [X] El primer ladrillo está en `x = 53, y = 60` con tamaño 64×32, y el último de la grilla en `x = 683, y = 212`.
+- [X] La grilla sigue teniendo 50 ladrillos en 10 columnas y 5 filas.
+- [X] Las filas se ven, de arriba abajo, en rojo, naranja, amarillo, verde y azul, con borde negro y grietas (no rectángulos lisos).
+- [X] La paleta mide 108×28, arranca centrada en `x = 346` y se dibuja con el sprite de la hoja.
+- [X] La pelota se dibuja con su sprite de 16×16 y su velocidad total sigue en 420 px/s.
+- [X] Al romper un ladrillo se ve en su lugar la secuencia de 6 cuadros de destrucción, en el color de su fila.
+- [X] A los 0,4 s del golpe el efecto ya no se ve, y `state.effects` (en la consola) no contiene ese efecto.
+- [X] Con `P` en medio de una animación, el cuadro queda quieto. Al reanudar, continúa.
+- [X] Al perder la pelota justo después de romper un ladrillo, la animación termina en `ready`.
+- [X] Al romper el último ladrillo, la pantalla de victoria aparece de inmediato y la animación termina debajo de ella.
+- [X] Reiniciar con Espacio o Enter deja `state.effects` vacío.
+- [X] El HUD muestra las vidas con el sprite de pelotita y el puntaje y el récord en tipografía monoespaciada.
+- [X] La pantalla de inicio muestra el crédito "Arte: Petraheim", y el `README.md` también.
+- [X] Con la imagen bloqueada o inexistente, el juego se ve y se juega como en SPEC 01 (rectángulos de color).
+- [>] Los sprites se ven nítidos, sin suavizado, también cuando el canvas se escala por CSS.
+- [X] Puntaje por fila (50, 40, 30, 20, 10), vidas, victoria y derrota se comportan igual que en SPEC 01.
+- [X] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
 
 ## Decisiones tomadas y descartadas
 
