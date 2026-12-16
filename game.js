@@ -3,6 +3,9 @@
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+// Pixel art: sin suavizado al escalar los sprites. Si el canvas cambia de tamaño
+// el contexto se reinicia, pero acá su tamaño es fijo (800×600).
+ctx.imageSmoothingEnabled = false;
 
 const COLORS = {
   background: '#1b1f2b',
@@ -62,9 +65,14 @@ function drawBackground() {
   ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
 }
 
+// Los sprites se dibujan en coordenadas enteras para que los píxeles queden nítidos.
+// Si la hoja no cargó, drawSprite devuelve false y se dibuja el respaldo del MVP
+// (rectángulos y círculo de color).
 function drawBricks(s) {
+  const { w: sw, h: sh } = SPRITES.brick;
   for (const b of s.bricks) {
     if (!b.alive) continue;
+    if (drawSprite(ctx, SPRITES.brickX, SPRITES.rowY[b.row], sw, sh, b.x, b.y, b.w, b.h)) continue;
     ctx.fillStyle = COLORS.rows[b.row];
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
@@ -72,14 +80,22 @@ function drawBricks(s) {
 
 function drawPaddle(s) {
   const { w, h, y } = CONFIG.paddle;
+  const { sx, sy, sw, sh } = SPRITES.paddle;
+  const x = Math.round(s.paddle.x);
+  if (drawSprite(ctx, sx, sy, sw, sh, x, y, w, h)) return;
   ctx.fillStyle = COLORS.paddle;
-  ctx.fillRect(s.paddle.x, y, w, h);
+  ctx.fillRect(x, y, w, h);
 }
 
 function drawBall(s) {
+  const r = CONFIG.ball.r;
+  const { sx, sy, sw, sh } = SPRITES.ball;
+  const x = Math.round(s.ball.x);
+  const y = Math.round(s.ball.y);
+  if (drawSprite(ctx, sx, sy, sw, sh, x - r, y - r, 2 * r, 2 * r)) return;
   ctx.fillStyle = COLORS.ball;
   ctx.beginPath();
-  ctx.arc(s.ball.x, s.ball.y, CONFIG.ball.r, 0, Math.PI * 2);
+  ctx.arc(s.ball.x, s.ball.y, r, 0, Math.PI * 2);
   ctx.fill();
 }
 
