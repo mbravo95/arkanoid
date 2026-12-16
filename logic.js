@@ -238,6 +238,58 @@ function updateLevel(state) {
   state.events.push({ type: 'levelup' });
 }
 
+// Tipo de cápsula para r en [0, 1), según los pesos acumulados en el orden de
+// CONFIG.powerups.types (30/30/30/10: ancha, multibola, lenta, vida extra).
+function pickType(r) {
+  const types = CONFIG.powerups.types;
+  const total = types.reduce((sum, t) => sum + t.weight, 0);
+  let acc = 0;
+  for (const t of types) {
+    acc += t.weight;
+    if (r * total < acc) return t.type;
+  }
+  return types[types.length - 1].type;
+}
+
+// Sorteo al romper un ladrillo. Orden fijo de llamadas a state.rng(): primero
+// si cae (< dropChance) y, solo si cae, otra para el tipo. La cápsula nace
+// centrada en el ladrillo. Devuelve la cápsula o null.
+function rollDrop(state, brick) {
+  const { dropChance, w, h } = CONFIG.powerups;
+  if (!(state.rng() < dropChance)) return null;
+  const capsule = {
+    type: pickType(state.rng()),
+    x: brick.x + brick.w / 2 - w / 2,
+    y: brick.y + brick.h / 2 - h / 2,
+  };
+  state.powerups.push(capsule);
+  return capsule;
+}
+
+// Aplica el efecto de una cápsula atrapada y emite el evento 'powerup'.
+function applyPowerup(state, type) {
+  if (type === 'life') {
+    state.lives = Math.min(CONFIG.powerups.maxLives, state.lives + 1);
+  }
+  state.events.push({ type: 'powerup' });
+}
+
+// Mueve las cápsulas, atrapa las que tocan la paleta y elimina las que pasaron
+// el borde inferior.
+function updatePowerups(state, dt) {
+  const { fallSpeed, w, h } = CONFIG.powerups;
+  const pad = { x: state.paddle.x, y: CONFIG.paddle.y, w: paddleWidth(state), h: CONFIG.paddle.h };
+  state.powerups = state.powerups.filter((p) => {
+    p.y += fallSpeed * dt;
+    const caught = p.x < pad.x + pad.w && p.x + w > pad.x && p.y < pad.y + pad.h && p.y + h > pad.y;
+    if (caught) {
+      applyPowerup(state, p.type);
+      return false;
+    }
+    return p.y <= CONFIG.height;
+  });
+}
+
 // Victoria: no queda ningún ladrillo vivo.
 function hasWon(state) {
   return state.bricks.every((b) => !b.alive);
@@ -328,6 +380,7 @@ function step(state, dt) {
     attachBall(state);
     return;
   }
+  if (state.phase === 'won' || state.phase === 'lost') state.powerups = [];
   if (state.phase !== 'playing') return;
 
   for (const ball of state.balls) {
@@ -337,20 +390,28 @@ function step(state, dt) {
     bounceWalls(state, ball);
     collidePaddle(state, ball);
     const broken = collideBricks(state, ball);
-    if (broken) state.effects.push(createBrickEffect(broken));
+    if (broken) {
+      state.effects.push(createBrickEffect(broken));
+      rollDrop(state, broken);
+    }
   }
+  updatePowerups(state, t);
   state.balls = state.balls.filter((b) => !isBallLost(b));
 
   if (hasWon(state)) {
     state.phase = 'won';
+    state.powerups = [];
   } else if (state.balls.length === 0) {
     state.lives -= 1;
     if (state.lives > 0) {
       state.phase = 'ready';
+      state.powerups = [];
+      state.timers = { wide: 0, slow: 0 };
       state.balls = [{ x: 0, y: 0, vx: 0, vy: 0 }];
       attachBall(state);
     } else {
       state.phase = 'lost';
+      state.powerups = [];
     }
   }
 }
@@ -375,5 +436,6 @@ if (typeof module !== 'undefined' && module.exports) {
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
     levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
+    pickType, rollDrop, updatePowerups, applyPowerup,
   };
 }

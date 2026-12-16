@@ -8,6 +8,7 @@ const {
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
   levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
+  pickType, rollDrop, updatePowerups, applyPowerup,
 } = require('../logic.js');
 
 let passed = 0;
@@ -830,6 +831,138 @@ test('createState trae powerups, timers y rng', () => {
   assert.deepStrictEqual(s.powerups, []);
   assert.deepStrictEqual(s.timers, { wide: 0, slow: 0 });
   assert.strictEqual(typeof s.rng, 'function');
+});
+
+// --- SPEC 04, paso 3: cápsulas y vida extra ---
+
+// Pone la pelota justo abajo de un ladrillo, subiendo, para romperlo en el siguiente paso.
+function breakBrickNextStep(s, brick) {
+  s.phase = 'playing';
+  s.balls = [{ x: brick.x + brick.w / 2, y: brick.y + brick.h + 6, vx: 0, vy: -300 }];
+}
+
+test('pickType: bordes de cada rango', () => {
+  assert.strictEqual(pickType(0), 'wide');
+  assert.strictEqual(pickType(0.29), 'wide');
+  assert.strictEqual(pickType(0.3), 'multi');
+  assert.strictEqual(pickType(0.59), 'multi');
+  assert.strictEqual(pickType(0.6), 'slow');
+  assert.strictEqual(pickType(0.89), 'slow');
+  assert.strictEqual(pickType(0.9), 'life');
+  assert.strictEqual(pickType(0.99), 'life');
+});
+
+test('rollDrop: con rng = 0 cae una cápsula wide centrada en el ladrillo', () => {
+  const s = createState();
+  s.rng = () => 0;
+  const b = s.bricks[0];
+  rollDrop(s, b);
+  assert.strictEqual(s.powerups.length, 1);
+  assert.deepStrictEqual(s.powerups[0], { type: 'wide', x: b.x + b.w / 2 - 24, y: b.y + b.h / 2 - 11 });
+});
+
+test('rollDrop: con rng = 0.99 no cae nada y solo llama una vez a rng', () => {
+  const s = createState();
+  let calls = 0;
+  s.rng = () => { calls++; return 0.99; };
+  rollDrop(s, s.bricks[0]);
+  assert.deepStrictEqual(s.powerups, []);
+  assert.strictEqual(calls, 1);
+});
+
+test('rollDrop: la segunda llamada a rng elige el tipo', () => {
+  const s = createState();
+  const seq = [0.1, 0.95];
+  s.rng = () => seq.shift();
+  rollDrop(s, s.bricks[0]);
+  assert.strictEqual(s.powerups[0].type, 'life');
+});
+
+test('step: romper un ladrillo con rng = 0 suelta una cápsula; con 0.99 no', () => {
+  const s = createState();
+  s.rng = () => 0;
+  const b = s.bricks[44];
+  breakBrickNextStep(s, b);
+  step(s, 1 / 60);
+  assert.strictEqual(b.alive, false);
+  assert.strictEqual(s.powerups.length, 1);
+  assert.strictEqual(s.powerups[0].type, 'wide');
+
+  const n = createState();
+  n.rng = () => 0.99;
+  breakBrickNextStep(n, n.bricks[44]);
+  step(n, 1 / 60);
+  assert.deepStrictEqual(n.powerups, []);
+});
+
+test('updatePowerups: cae a 150 px/s', () => {
+  const s = createState();
+  s.powerups = [{ type: 'wide', x: 100, y: 200 }];
+  updatePowerups(s, 0.1);
+  near(s.powerups[0].y, 215);
+});
+
+test('updatePowerups: se atrapa al tocar la paleta, se elimina y emite powerup', () => {
+  const s = createState();
+  s.lives = 2;
+  s.paddle.x = 100;
+  s.powerups = [{ type: 'life', x: 120, y: 550 }]; // 550 + 22 > 560: ya se superpone
+  updatePowerups(s, 1 / 60);
+  assert.deepStrictEqual(s.powerups, []);
+  assert.strictEqual(s.lives, 3);
+  assert.deepStrictEqual(s.events, [{ type: 'powerup' }]);
+});
+
+test('updatePowerups: una cápsula al lado de la paleta no se atrapa y desaparece al pasar el borde', () => {
+  const s = createState();
+  s.paddle.x = 100; // la paleta cubre 100..208
+  s.powerups = [{ type: 'life', x: 300, y: 550 }];
+  for (let i = 0; i < 120; i++) updatePowerups(s, 1 / 60);
+  assert.deepStrictEqual(s.powerups, []);
+  assert.strictEqual(s.lives, 3);
+  assert.deepStrictEqual(s.events, []);
+});
+
+test('step: en paused las cápsulas no se mueven', () => {
+  const s = createState();
+  s.phase = 'paused';
+  s.powerups = [{ type: 'wide', x: 100, y: 200 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.powerups[0].y, 200);
+});
+
+test('applyPowerup life: suma 1 vida y no pasa de 5', () => {
+  const s = createState();
+  applyPowerup(s, 'life');
+  assert.strictEqual(s.lives, 4);
+  applyPowerup(s, 'life');
+  applyPowerup(s, 'life');
+  assert.strictEqual(s.lives, 5);
+});
+
+test('step: perder una vida borra las cápsulas; ganar y perder también', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.balls = [{ x: 100, y: 700, vx: 0, vy: 420 }];
+  s.powerups = [{ type: 'wide', x: 700, y: 100 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'ready');
+  assert.deepStrictEqual(s.powerups, []);
+
+  const l = createState();
+  l.phase = 'playing';
+  l.lives = 1;
+  l.balls = [{ x: 100, y: 700, vx: 0, vy: 420 }];
+  l.powerups = [{ type: 'wide', x: 700, y: 100 }];
+  step(l, 1 / 60);
+  assert.strictEqual(l.phase, 'lost');
+  assert.deepStrictEqual(l.powerups, []);
+
+  const w = createState();
+  w.phase = 'won';
+  w.powerups = [{ type: 'wide', x: 700, y: 100 }];
+  step(w, 1 / 60);
+  assert.deepStrictEqual(w.powerups, []);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

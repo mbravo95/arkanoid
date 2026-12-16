@@ -105,6 +105,29 @@ function drawPaddle(s) {
   ctx.fillRect(x, y, w, h);
 }
 
+// Cápsula de power-up: rectángulo redondeado de color con borde negro y su letra.
+// Se dibuja con canvas, sin depender de la hoja de sprites.
+function drawCapsules(s) {
+  const { w, h, types } = CONFIG.powerups;
+  for (const p of s.powerups) {
+    const def = types.find((t) => t.type === p.type);
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fillStyle = def.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#000';
+    ctx.stroke();
+    ctx.font = `700 16px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000';
+    ctx.fillText(def.letter, x + w / 2, y + h / 2 + 1);
+  }
+}
+
 function drawBall(s) {
   for (const ball of s.balls) drawOneBall(ball);
 }
@@ -223,6 +246,7 @@ function render(s) {
   drawBricks(s);
   drawEffects(s);
   drawPaddle(s);
+  drawCapsules(s);
   drawBall(s);
   drawHud(s);
   drawPhaseScreen(s);
