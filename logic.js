@@ -138,7 +138,7 @@ function ballTouchesBrick(ball, brick) {
 
 // Colisión pelota-ladrillo. Resuelve UN solo ladrillo por paso (el primero que
 // toque, en orden de la grilla). El ladrillo desaparece, suma los puntos de su
-// fila y la pelota rebota invirtiendo la componente de menor penetración.
+// fila (por el multiplicador del nivel vigente) y la pelota rebota invirtiendo la componente de menor penetración.
 // Devuelve el ladrillo roto, o null si no hubo choque.
 function collideBricks(state) {
   const ball = state.ball;
@@ -147,7 +147,7 @@ function collideBricks(state) {
   if (!brick) return null;
 
   brick.alive = false;
-  state.score += brick.points;
+  state.score += brick.points * levelMultiplier(state);
 
   // Penetración en cada eje: cuánto se metió la pelota (como caja) en el ladrillo.
   const fromLeft = ball.x + r - brick.x;
@@ -215,7 +215,7 @@ function collidePaddle(state) {
   const rect = { x: state.paddle.x, y, w, h };
   if (ball.vy <= 0 || ball.y > y + h / 2 || !ballTouchesBrick(ball, rect)) return false;
   ball.y = y - CONFIG.ball.r;
-  const v = bounceVelocity(ball.x, state.paddle.x + w / 2, w, CONFIG.ball.speed);
+  const v = bounceVelocity(ball.x, state.paddle.x + w / 2, w, levelSpeed(state));
   ball.vx = v.vx;
   ball.vy = v.vy;
   return true;
@@ -228,8 +228,9 @@ function launch(state) {
     state.phase = 'ready';
   } else if (state.phase === 'ready') {
     const angle = (CONFIG.ball.launchAngleDeg * Math.PI) / 180;
-    state.ball.vx = CONFIG.ball.speed * Math.sin(angle);
-    state.ball.vy = -CONFIG.ball.speed * Math.cos(angle);
+    const speed = levelSpeed(state);
+    state.ball.vx = speed * Math.sin(angle);
+    state.ball.vy = -speed * Math.cos(angle);
     state.phase = 'playing';
   }
 }

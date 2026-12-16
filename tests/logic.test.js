@@ -617,4 +617,51 @@ test('estado inicial y restart: level 1 y events vacío', () => {
   }
 });
 
+// --- SPEC 03, paso 2: velocidad y puntaje según el nivel ---
+
+test('nivel 1: puntaje y velocidad de lanzamiento no cambian', () => {
+  const b = stateWithBall(85, 54, 0, 400);
+  collideBricks(b);
+  assert.strictEqual(b.score, 50);
+  const l = restart();
+  launch(l);
+  near(Math.hypot(l.ball.vx, l.ball.vy), 420, 1e-6);
+});
+
+test('collideBricks: el puntaje usa el multiplicador del nivel (fila 0: 50, 75, 100, 150)', () => {
+  [50, 75, 100, 150].forEach((esperado, i) => {
+    const s = stateWithBall(85, 54, 0, 400); // sobre [0,0]
+    s.level = i + 1;
+    collideBricks(s);
+    assert.strictEqual(s.score, esperado);
+  });
+});
+
+test('el puntaje es entero en todas las filas y niveles', () => {
+  for (let level = 1; level <= 4; level++) {
+    for (const row of [0, 4]) {
+      const s = stateWithBall(85, row === 0 ? 54 : 250, 0, row === 0 ? 400 : -400);
+      s.level = level;
+      collideBricks(s);
+      assert.ok(Number.isInteger(s.score), `nivel ${level}, fila ${row}: ${s.score}`);
+    }
+  }
+});
+
+test('launch: la pelota sale con la velocidad del nivel', () => {
+  [420, 460, 500, 540].forEach((v, i) => {
+    const s = restart();
+    s.level = i + 1;
+    launch(s);
+    near(Math.hypot(s.ball.vx, s.ball.vy), v, 1e-6);
+  });
+});
+
+test('rebote en la paleta: la pelota sale con la velocidad del nivel', () => {
+  const s = playingState(449, 548, 0, 420);
+  s.level = 3;
+  step(s, 1 / 60);
+  near(Math.hypot(s.ball.vx, s.ball.vy), 500, 1e-6);
+});
+
 console.log(`\n${passed} pruebas pasaron`);
