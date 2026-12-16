@@ -13,12 +13,18 @@ const COLORS = {
   ball: '#ffd166',
   // Una por fila, de arriba (fila 0) a abajo (fila 4).
   rows: ['#ef476f', '#f78c6b', '#ffd166', '#06d6a0', '#118ab2'],
-  text: '#e8eaf0',
-  textDim: '#aab0c4',
+  // Interfaz: colores tomados de la hoja de sprites (blanco y gris de la paleta,
+  // rojo de sus tapas y negro del contorno).
+  text: '#f6f2f2',
+  textDim: '#babac5',
+  accent: '#ff4545',
+  accentDark: '#af2a44',
+  outline: '#000000',
   overlay: 'rgba(18, 20, 28, 0.78)',
 };
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+// Monoespaciada del sistema: el proyecto no admite fuentes web ni dependencias.
+const FONT = '"Courier New", Courier, monospace';
 
 // --- Estado ---
 
@@ -111,30 +117,40 @@ function drawBall(s) {
   ctx.fill();
 }
 
-function drawText(text, x, y, { size = 20, weight = 400, color = COLORS.text, align = 'center' } = {}) {
+// Texto en negrita y mayúsculas (estilo de la hoja). `shadow` > 0 dibuja antes una
+// sombra negra desplazada esos píxeles; `upper: false` respeta las mayúsculas del texto.
+function drawText(text, x, y, { size = 20, weight = 700, color = COLORS.text, align = 'center', shadow = 0, upper = true } = {}) {
+  const t = upper ? text.toUpperCase() : text;
   ctx.font = `${weight} ${size}px ${FONT}`;
-  ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y);
+  if (shadow > 0) {
+    ctx.fillStyle = COLORS.outline;
+    ctx.fillText(t, x + shadow, y + shadow);
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(t, x, y);
 }
 
-// Etiqueta "Vidas" seguida de una pelotita por vida, todo centrado en el canvas.
+// Etiqueta "Vidas" seguida de una pelotita por vida (sprite `life` de 12×12 a 2×,
+// o un círculo si la hoja no cargó), todo centrado en el canvas.
 function drawLives(s) {
   const label = 'Vidas';
-  const r = CONFIG.ball.r;
+  const { sx, sy, sw, sh } = SPRITES.life;
+  const size = sw * 2; // escala 2×, igual que ladrillos y paleta
   const gap = 8;
   const labelGap = 12;
-  ctx.font = `400 20px ${FONT}`;
-  const labelW = ctx.measureText(label).width;
-  const ballsW = s.lives > 0 ? s.lives * 2 * r + (s.lives - 1) * gap + labelGap : 0;
-  const startX = (CONFIG.width - (labelW + ballsW)) / 2;
+  ctx.font = `700 20px ${FONT}`;
+  const labelW = ctx.measureText(label.toUpperCase()).width;
+  const iconsW = s.lives > 0 ? s.lives * size + (s.lives - 1) * gap + labelGap : 0;
+  const startX = Math.round((CONFIG.width - (labelW + iconsW)) / 2);
   drawText(label, startX, 30, { align: 'left' });
-  ctx.fillStyle = COLORS.ball;
   for (let i = 0; i < s.lives; i++) {
-    const cx = startX + labelW + labelGap + r + i * (2 * r + gap);
+    const x = Math.round(startX + labelW + labelGap + i * (size + gap));
+    if (drawSprite(ctx, sx, sy, sw, sh, x, 30 - size / 2, size, size)) continue;
+    ctx.fillStyle = COLORS.ball;
     ctx.beginPath();
-    ctx.arc(cx, 30, r, 0, Math.PI * 2);
+    ctx.arc(x + size / 2, 30, CONFIG.ball.r, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -150,7 +166,7 @@ function drawOverlay(title, lines) {
   ctx.fillStyle = COLORS.overlay;
   ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
   const cy = CONFIG.height / 2;
-  drawText(title, CONFIG.width / 2, cy - 40, { size: 56, weight: 700 });
+  drawText(title, CONFIG.width / 2, cy - 40, { size: 56, color: COLORS.accent, shadow: 3 });
   lines.forEach((line, i) => {
     drawText(line, CONFIG.width / 2, cy + 20 + i * 32, { color: COLORS.textDim });
   });
@@ -163,6 +179,8 @@ function drawPhaseScreen(s) {
         'Espacio o clic para empezar',
         'Mover: ← → / A D / mouse   ·   P: pausa',
       ]);
+      // Crédito del arte (la hoja pide "Credits Appreciated").
+      drawText('Arte: Petraheim', CONFIG.width / 2, CONFIG.height - 100, { size: 16, color: COLORS.textDim, upper: false });
       break;
     case 'ready':
       drawText('Espacio o clic para lanzar', CONFIG.width / 2, 430, { color: COLORS.textDim });

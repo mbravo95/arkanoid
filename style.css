@@ -11,14 +11,18 @@ body {
   justify-content: center;
   gap: 12px;
   background: #12141c;
-  color: #e8eaf0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #f6f2f2;
+  font-family: "Courier New", Courier, monospace;
 }
 
+/* Título con el estilo de la hoja: rojo de las tapas de la paleta y sombra negra. */
 h1 {
   margin: 0;
   font-size: 1.5rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff4545;
+  text-shadow: 3px 3px 0 #000;
 }
 
 canvas {
