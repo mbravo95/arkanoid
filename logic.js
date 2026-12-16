@@ -138,7 +138,8 @@ function ballTouchesBrick(ball, brick) {
 
 // Colisión pelota-ladrillo. Resuelve UN solo ladrillo por paso (el primero que
 // toque, en orden de la grilla). El ladrillo desaparece, suma los puntos de su
-// fila (por el multiplicador del nivel vigente) y la pelota rebota invirtiendo la componente de menor penetración.
+// fila (por el multiplicador del nivel vigente) y la pelota rebota invirtiendo
+// la componente de menor penetración. Si el nivel sube, ver updateLevel.
 // Devuelve el ladrillo roto, o null si no hubo choque.
 function collideBricks(state) {
   const ball = state.ball;
@@ -173,7 +174,26 @@ function collideBricks(state) {
     ball.y = brick.y + brick.h + r;
     ball.vy = Math.abs(ball.vy);
   }
+  updateLevel(state);
   return brick;
+}
+
+// Recalcula el nivel según los ladrillos rotos. Si sube, reescala la velocidad
+// de la pelota en vuelo a la del nuevo nivel (misma dirección) y emite 'levelup'.
+// El nivel nunca baja.
+function updateLevel(state) {
+  const broken = state.bricks.filter((b) => !b.alive).length;
+  const level = levelForBroken(broken);
+  if (level <= state.level) return;
+  state.level = level;
+  const ball = state.ball;
+  const current = Math.hypot(ball.vx, ball.vy);
+  if (current > 0) {
+    const k = levelSpeed(state) / current;
+    ball.vx *= k;
+    ball.vy *= k;
+  }
+  state.events.push({ type: 'levelup' });
 }
 
 // Victoria: no queda ningún ladrillo vivo.

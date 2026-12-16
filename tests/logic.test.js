@@ -664,4 +664,82 @@ test('rebote en la paleta: la pelota sale con la velocidad del nivel', () => {
   near(Math.hypot(s.ball.vx, s.ball.vy), 500, 1e-6);
 });
 
+// --- SPEC 03, paso 3: el nivel sube al romper ladrillos ---
+
+// Estado con `broken` ladrillos ya rotos (los primeros de la grilla, salvo el [4,9])
+// y la pelota a punto de romper el ladrillo col 9, fila 4, con velocidad `speed` hacia arriba-derecha.
+function stateBreaking(broken, speed) {
+  const s = createState();
+  s.phase = 'playing';
+  const target = brickAt(s, 9, 4);
+  s.bricks.filter((b) => b !== target).slice(0, broken).forEach((b) => { b.alive = false; });
+  s.level = levelForBroken(broken);
+  const a = (30 * Math.PI) / 180;
+  s.ball = { x: target.x + target.w / 2, y: target.y + target.h + 6, vx: speed * Math.sin(a), vy: -speed * Math.cos(a) };
+  return s;
+}
+
+test('romper el ladrillo número 10 sube a nivel 2: 460 px/s, misma dirección y evento levelup', () => {
+  const s = stateBreaking(9, 420);
+  const antes = Math.atan2(Math.abs(s.ball.vx), Math.abs(s.ball.vy)); // el rebote solo cambia signos
+  collideBricks(s);
+  assert.strictEqual(s.level, 2);
+  near(Math.hypot(s.ball.vx, s.ball.vy), 460, 1e-6);
+  near(Math.atan2(Math.abs(s.ball.vx), Math.abs(s.ball.vy)), antes);
+  assert.deepStrictEqual(s.events, [{ type: 'levelup' }]);
+});
+
+test('el ladrillo que provoca la subida puntúa con el multiplicador anterior', () => {
+  const s = stateBreaking(9, 420);
+  collideBricks(s);
+  assert.strictEqual(s.score, 10); // fila 4 a ×1, no ×1,5
+});
+
+test('el nivel sube a 3 con 20 y a 4 con 35 ladrillos rotos', () => {
+  [[19, 3, 500], [34, 4, 540]].forEach(([broken, level, speed]) => {
+    const s = stateBreaking(broken, 460);
+    s.level = levelForBroken(broken);
+    collideBricks(s);
+    assert.strictEqual(s.level, level);
+    near(Math.hypot(s.ball.vx, s.ball.vy), speed, 1e-6);
+  });
+});
+
+test('romper un ladrillo sin cruzar umbral no cambia nivel, velocidad ni eventos', () => {
+  const s = stateBreaking(5, 420);
+  collideBricks(s);
+  assert.strictEqual(s.level, 1);
+  near(Math.hypot(s.ball.vx, s.ball.vy), 420, 1e-6);
+  assert.deepStrictEqual(s.events, []);
+});
+
+test('perder una vida no baja el nivel y el relanzamiento usa su velocidad', () => {
+  const s = stateBreaking(10, 460);
+  s.level = 2;
+  s.ball = { x: 100, y: 610, vx: 0, vy: 420 };
+  step(s, 1 / 60);
+  assert.strictEqual(s.lives, 2);
+  assert.strictEqual(s.phase, 'ready');
+  assert.strictEqual(s.level, 2);
+  launch(s);
+  near(Math.hypot(s.ball.vx, s.ball.vy), 460, 1e-6);
+});
+
+test('restart vuelve a nivel 1 y lanza a 420 px/s', () => {
+  const r = restart();
+  assert.strictEqual(r.level, 1);
+  launch(r);
+  near(Math.hypot(r.ball.vx, r.ball.vy), 420, 1e-6);
+});
+
+test('a 540 px/s y maxDt un paso no atraviesa un ladrillo', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.level = 4;
+  const target = brickAt(s, 4, 4);
+  s.ball = { x: target.x + target.w / 2, y: target.y + target.h + 20, vx: 0, vy: -540 };
+  for (let i = 0; i < 3 && target.alive; i++) step(s, 1);
+  assert.strictEqual(target.alive, false);
+});
+
 console.log(`\n${passed} pruebas pasaron`);
