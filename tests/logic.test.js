@@ -686,7 +686,7 @@ test('romper el ladrillo número 10 sube a nivel 2: 460 px/s, misma dirección y
   assert.strictEqual(s.level, 2);
   near(Math.hypot(s.ball.vx, s.ball.vy), 460, 1e-6);
   near(Math.atan2(Math.abs(s.ball.vx), Math.abs(s.ball.vy)), antes);
-  assert.deepStrictEqual(s.events, [{ type: 'levelup' }]);
+  assert.ok(s.events.some((e) => e.type === 'levelup'));
 });
 
 test('el ladrillo que provoca la subida puntúa con el multiplicador anterior', () => {
@@ -710,7 +710,7 @@ test('romper un ladrillo sin cruzar umbral no cambia nivel, velocidad ni eventos
   collideBricks(s);
   assert.strictEqual(s.level, 1);
   near(Math.hypot(s.ball.vx, s.ball.vy), 420, 1e-6);
-  assert.deepStrictEqual(s.events, []);
+  assert.ok(!s.events.some((e) => e.type === 'levelup'));
 });
 
 test('perder una vida no baja el nivel y el relanzamiento usa su velocidad', () => {
@@ -740,6 +740,68 @@ test('a 540 px/s y maxDt un paso no atraviesa un ladrillo', () => {
   s.ball = { x: target.x + target.w / 2, y: target.y + target.h + 20, vx: 0, vy: -540 };
   for (let i = 0; i < 3 && target.alive; i++) step(s, 1);
   assert.strictEqual(target.alive, false);
+});
+
+// --- SPEC 03, paso 4: eventos de sonido ---
+
+const tipos = (s) => s.events.map((e) => e.type);
+
+test('bounceWalls: pared izquierda, derecha y techo agregan un evento bounce', () => {
+  for (const [x, y, vx, vy] of [[5, 300, -200, -300], [795, 300, 200, -300], [400, 5, 100, -300]]) {
+    const s = stateWithBall(x, y, vx, vy);
+    bounceWalls(s);
+    assert.deepStrictEqual(tipos(s), ['bounce']);
+  }
+});
+
+test('bounceWalls: una esquina agrega un solo bounce y sin choque no agrega nada', () => {
+  const corner = stateWithBall(3, 3, -200, -300);
+  bounceWalls(corner);
+  assert.deepStrictEqual(tipos(corner), ['bounce']);
+  const free = stateWithBall(400, 300, 100, -100);
+  bounceWalls(free);
+  assert.deepStrictEqual(free.events, []);
+});
+
+test('bounceWalls: si la pelota ya se alejaba de la pared no hay evento', () => {
+  const s = stateWithBall(5, 300, 200, -300);
+  bounceWalls(s);
+  assert.deepStrictEqual(s.events, []);
+});
+
+test('step: el rebote en la paleta agrega un evento bounce', () => {
+  const s = playingState(400, 548, 0, 420);
+  step(s, 1 / 60);
+  assert.deepStrictEqual(tipos(s), ['bounce']);
+});
+
+test('step: romper un ladrillo agrega break y ningún bounce por ese choque', () => {
+  const s = playingState(85, 54, 0, 400);
+  step(s, 1 / 60);
+  assert.deepStrictEqual(tipos(s), ['break']);
+});
+
+test('step: romper el ladrillo 10 agrega break y luego levelup', () => {
+  const s = stateBreaking(9, 420);
+  step(s, 1 / 60);
+  assert.deepStrictEqual(tipos(s), ['break', 'levelup']);
+});
+
+test('step: un paso sin choques deja events vacío y vacía los del paso anterior', () => {
+  const s = playingState(400, 300, 0, -100);
+  s.events = [{ type: 'bounce' }];
+  step(s, 1 / 60);
+  assert.deepStrictEqual(s.events, []);
+});
+
+test('step: en paused y en start no hay eventos', () => {
+  for (const phase of ['paused', 'start']) {
+    const s = playingState(5, 300, -200, -300);
+    s.phase = phase;
+    s.events = [{ type: 'bounce' }];
+    step(s, 1 / 60);
+    assert.deepStrictEqual(s.events, [], phase);
+  }
 });
 
 console.log(`\n${passed} pruebas pasaron`);

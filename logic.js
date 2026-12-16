@@ -109,17 +109,24 @@ function bounceVelocity(ballX, paddleCenter, paddleW, speed) {
 function bounceWalls(state) {
   const ball = state.ball;
   const r = CONFIG.ball.r;
+  let bounced = false;
   if (ball.x - r < 0) {
     ball.x = r;
+    if (ball.vx < 0) bounced = true;
     ball.vx = Math.abs(ball.vx);
   } else if (ball.x + r > CONFIG.width) {
     ball.x = CONFIG.width - r;
+    if (ball.vx > 0) bounced = true;
     ball.vx = -Math.abs(ball.vx);
   }
   if (ball.y - r < 0) {
     ball.y = r;
+    if (ball.vy < 0) bounced = true;
     ball.vy = Math.abs(ball.vy);
   }
+  // Un solo evento por llamada, aunque toque dos paredes (esquina).
+  // Solo cuenta si la pelota iba hacia la pared: si ya se alejaba, no suena.
+  if (bounced) state.events.push({ type: 'bounce' });
 }
 
 // La pelota se pierde cuando pasó por completo el borde inferior del canvas.
@@ -174,6 +181,7 @@ function collideBricks(state) {
     ball.y = brick.y + brick.h + r;
     ball.vy = Math.abs(ball.vy);
   }
+  state.events.push({ type: 'break' }); // suena la rotura, no el rebote
   updateLevel(state);
   return brick;
 }
@@ -238,6 +246,7 @@ function collidePaddle(state) {
   const v = bounceVelocity(ball.x, state.paddle.x + w / 2, w, levelSpeed(state));
   ball.vx = v.vx;
   ball.vy = v.vy;
+  state.events.push({ type: 'bounce' });
   return true;
 }
 
@@ -267,6 +276,7 @@ function restart() {
 // Los efectos de destrucción envejecen en 'ready', 'playing', 'won' y 'lost',
 // y quedan congelados en 'paused'.
 function step(state, dt) {
+  state.events = []; // game.js lee los eventos de este paso después de llamar a step
   const t = Math.min(dt, CONFIG.maxDt);
   if (state.phase === 'start') {
     attachBall(state);
