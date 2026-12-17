@@ -1,6 +1,6 @@
 # SPEC 05 — Pantallas sucesivas con distintos mapas de ladrillos
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01, SPEC 02, SPEC 03, SPEC 04
 > **Date:** 2026-12-17
 > **Objective:** Al romper todos los ladrillos de una pantalla se pasa a la siguiente, con otro mapa de ladrillos, hasta completar las 4 pantallas, y solo entonces se gana.
@@ -167,26 +167,26 @@ Archivos que cambian:
 
 ## Criterios de aceptación
 
-- [ ] `node tests/logic.test.js` termina con código de salida 0.
-- [ ] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
-- [ ] La pantalla 1 tiene los mismos 50 ladrillos que antes y se juega igual que en SPEC 03 (420, 460, 500 y 540 px/s y ×1, ×1,5, ×2, ×3 al romper 10, 20 y 35 ladrillos).
-- [ ] Las pantallas 2, 3 y 4 muestran un mapa distinto con 30, 25 y 34 ladrillos, con los huecos vacíos y cada ladrillo con el sprite y el puntaje de su fila.
-- [ ] Al romper el último ladrillo de las pantallas 1, 2 y 3 se muestra `PANTALLA n COMPLETA` y la pelota queda quieta.
-- [ ] Espacio, Enter y clic en ese cartel cargan la pantalla siguiente con la pelota pegada a la paleta y la fase `ready`.
-- [ ] Al cambiar de pantalla se conservan el puntaje, las vidas y el centro de la paleta, y no queda ningún efecto de destrucción en curso.
-- [ ] Al cambiar de pantalla no quedan cápsulas, temporizadores ni pelotas extra, y la paleta mide 108 px con el mismo centro.
-- [ ] En `cleared` no hay cápsulas en pantalla y los temporizadores no bajan.
-- [ ] Al cambiar de pantalla el HUD vuelve a `NIVEL 1 ×1` y la pelota se lanza a 420 px/s.
-- [ ] En las pantallas 2, 3 y 4 el nivel de dificultad sube al romper 6, 12 y 21; 5, 10 y 18; y 7, 14 y 24 ladrillos.
-- [ ] Al romper el último ladrillo de la pantalla 4 se muestra `¡Ganaste!` y no se puede avanzar más.
-- [ ] Perder la última vida en cualquier pantalla muestra `Fin del juego`.
-- [ ] Reiniciar con Espacio o Enter tras `won` o `lost` vuelve a la pantalla 1 con 50 ladrillos, 3 vidas y puntaje 0.
-- [ ] Perder una vida no cambia de pantalla ni repone ladrillos.
-- [ ] `P` en `cleared` no hace nada y la pausa funciona igual en las demás fases.
-- [ ] El HUD muestra `PANTALLA n/4` antes de `NIVEL n ×m`, y `ANCHA n s` y `LENTA n s` siguen visibles a su derecha mientras estén activos.
-- [ ] El récord solo se actualiza al ganar o perder, y se conserva al recargar.
-- [ ] Rebotes, rotura, mute, puntaje, pausa y animación de destrucción se comportan igual que en SPEC 03, y los power-ups (aparición, efectos, multibola, vida extra hasta 5) igual que en SPEC 04, en todas las pantallas.
-- [ ] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
+- [x] `node tests/logic.test.js` termina con código de salida 0.
+- [x] Abrir `index.html` con doble clic muestra el juego sin errores en la consola.
+- [x] La pantalla 1 tiene los mismos 50 ladrillos que antes y se juega igual que en SPEC 03 (420, 460, 500 y 540 px/s y ×1, ×1,5, ×2, ×3 al romper 10, 20 y 35 ladrillos).
+- [x] Las pantallas 2, 3 y 4 muestran un mapa distinto con 30, 25 y 34 ladrillos, con los huecos vacíos y cada ladrillo con el sprite y el puntaje de su fila.
+- [x] Al romper el último ladrillo de las pantallas 1, 2 y 3 se muestra `PANTALLA n COMPLETA` y la pelota queda quieta.
+- [x] Espacio, Enter y clic en ese cartel cargan la pantalla siguiente con la pelota pegada a la paleta y la fase `ready`.
+- [x] Al cambiar de pantalla se conservan el puntaje, las vidas y el centro de la paleta, y no queda ningún efecto de destrucción en curso.
+- [x] Al cambiar de pantalla no quedan cápsulas, temporizadores ni pelotas extra, y la paleta mide 108 px con el mismo centro.
+- [x] En `cleared` no hay cápsulas en pantalla y los temporizadores no bajan.
+- [x] Al cambiar de pantalla el HUD vuelve a `NIVEL 1 ×1` y la pelota se lanza a 420 px/s.
+- [x] En las pantallas 2, 3 y 4 el nivel de dificultad sube al romper 6, 12 y 21; 5, 10 y 18; y 7, 14 y 24 ladrillos.
+- [x] Al romper el último ladrillo de la pantalla 4 se muestra `¡Ganaste!` y no se puede avanzar más.
+- [x] Perder la última vida en cualquier pantalla muestra `Fin del juego`.
+- [x] Reiniciar con Espacio o Enter tras `won` o `lost` vuelve a la pantalla 1 con 50 ladrillos, 3 vidas y puntaje 0.
+- [x] Perder una vida no cambia de pantalla ni repone ladrillos.
+- [x] `P` en `cleared` no hace nada y la pausa funciona igual en las demás fases.
+- [x] El HUD muestra `PANTALLA n/4` antes de `NIVEL n ×m`, y `ANCHA n s` y `LENTA n s` siguen visibles a su derecha mientras estén activos.
+- [x] El récord solo se actualiza al ganar o perder, y se conserva al recargar.
+- [x] Rebotes, rotura, mute, puntaje, pausa y animación de destrucción se comportan igual que en SPEC 03, y los power-ups (aparición, efectos, multibola, vida extra hasta 5) igual que en SPEC 04, en todas las pantallas.
+- [x] El repo sigue sin `package.json`, `node_modules` ni referencias a CDN o librerías externas.
 
 ## Decisiones tomadas y descartadas
 
