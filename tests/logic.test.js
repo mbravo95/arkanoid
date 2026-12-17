@@ -4,7 +4,7 @@
 const assert = require('node:assert');
 const {
   CONFIG, createState, createBricks, movePaddle, bounceVelocity, bounceWalls, isBallLost,
-  ballTouchesBrick, collideBricks, hasWon, launch, restart, step,
+  ballTouchesBrick, collideBricks, hasClearedScreen, nextScreen, resetPowerups, launch, restart, step,
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
   levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
@@ -245,13 +245,13 @@ test('collideBricks: resuelve un solo ladrillo por paso aunque toque dos', () =>
   assert.strictEqual(s.score, 50);
 });
 
-test('hasWon: falso con ladrillos vivos, verdadero al romper los 50', () => {
+test('hasClearedScreen: falso con ladrillos vivos, verdadero al romper los 50', () => {
   const s = createState();
-  assert.strictEqual(hasWon(s), false);
+  assert.strictEqual(hasClearedScreen(s), false);
   s.bricks.forEach((b) => { b.alive = false; });
-  assert.strictEqual(hasWon(s), true);
+  assert.strictEqual(hasClearedScreen(s), true);
   s.bricks[17].alive = true;
-  assert.strictEqual(hasWon(s), false);
+  assert.strictEqual(hasClearedScreen(s), false);
 });
 
 // --- Paso 6: step, launch, restart y transiciones de fase ---
@@ -374,8 +374,9 @@ test('step: la tercera pérdida pasa a lost', () => {
   assert.strictEqual(s.phase, 'lost');
 });
 
-test('step: romper el último ladrillo pasa a won', () => {
+test('step: romper el último ladrillo de la última pantalla pasa a won', () => {
   const s = playingState(85, 250, 0, -400); // bajo el ladrillo [0,4]
+  s.screen = CONFIG.maps.length;
   s.bricks.forEach((b) => { if (!(b.col === 0 && b.row === 4)) b.alive = false; });
   step(s, 1 / 60);
   assert.strictEqual(s.phase, 'won');
@@ -565,6 +566,7 @@ test('step: perder la pelota justo tras romper un ladrillo deja terminar el efec
 
 test('step: romper el último ladrillo deja won con el efecto en curso, que sigue envejeciendo', () => {
   const s = playingState(85, 250, 0, -400); // bajo el ladrillo [0,4]
+  s.screen = CONFIG.maps.length;
   s.bricks.forEach((b) => { if (!(b.col === 0 && b.row === 4)) b.alive = false; });
   step(s, 1 / 60);
   assert.strictEqual(s.phase, 'won');
@@ -1268,6 +1270,174 @@ test('updateLevel usa el total de ladrillos del mapa actual', () => {
   s.rng = () => 0.99;
   step(s, 1 / 60);
   assert.strictEqual(s.level, 2);
+});
+
+// --- Spec 05, paso 3: fase cleared y nextScreen ---
+
+// Estado en 'playing' a un paso de romper el último ladrillo (el [0,4]) de la pantalla 1.
+function lastBrickState() {
+  const s = playingState(85, 250, 0, -400);
+  s.rng = () => 0; // siempre suelta cápsula (tipo 'wide'), para probar que se borran
+  s.bricks.forEach((b) => { if (!(b.col === 0 && b.row === 4)) b.alive = false; });
+  return s;
+}
+
+function clearedState() {
+  const s = lastBrickState();
+  s.rng = () => 0.99;
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'cleared');
+  return s;
+}
+
+test('romper el último ladrillo de la pantalla 1 deja cleared y screen 1', () => {
+  const s = clearedState();
+  assert.strictEqual(s.screen, 1);
+  assert.strictEqual(s.score, 10);
+});
+
+test('createState empieza en la pantalla 1', () => {
+  assert.strictEqual(createState().screen, 1);
+});
+
+test('romper el último ladrillo de la pantalla 4 deja won', () => {
+  const s = lastBrickState();
+  s.screen = 4;
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'won');
+});
+
+test('nextScreen carga la pantalla 2 en ready y conserva puntaje, vidas y paleta', () => {
+  const s = clearedState();
+  s.lives = 2;
+  s.level = 3;
+  const { score } = s;
+  const paddleX = s.paddle.x;
+  nextScreen(s);
+  assert.strictEqual(s.screen, 2);
+  assert.strictEqual(s.phase, 'ready');
+  assert.strictEqual(s.bricks.length, 30);
+  assert.ok(s.bricks.every((b) => b.alive));
+  assert.strictEqual(s.level, 1);
+  assert.deepStrictEqual(s.effects, []);
+  assert.strictEqual(s.score, score);
+  assert.strictEqual(s.lives, 2);
+  assert.strictEqual(s.paddle.x, paddleX);
+  assert.deepStrictEqual(s.balls, [{ x: paddleX + 54, y: 552, vx: 0, vy: 0 }]);
+});
+
+test('nextScreen avanza por las 4 pantallas con 30, 25 y 34 ladrillos', () => {
+  const s = clearedState();
+  const totales = [];
+  for (let i = 0; i < 3; i++) {
+    nextScreen(s);
+    totales.push(s.bricks.length);
+    s.phase = 'cleared';
+  }
+  assert.deepStrictEqual(totales, [30, 25, 34]);
+  assert.strictEqual(s.screen, 4);
+});
+
+test('nextScreen no hace nada fuera de cleared', () => {
+  for (const phase of ['start', 'ready', 'playing', 'paused', 'won', 'lost']) {
+    const s = createState();
+    s.phase = phase;
+    nextScreen(s);
+    assert.strictEqual(s.phase, phase);
+    assert.strictEqual(s.screen, 1);
+    assert.strictEqual(s.bricks.length, 50);
+  }
+});
+
+test('launch no actúa en cleared', () => {
+  const s = clearedState();
+  launch(s);
+  assert.strictEqual(s.phase, 'cleared');
+});
+
+test('en cleared los efectos envejecen y no hay eventos', () => {
+  const s = clearedState();
+  assert.strictEqual(s.effects.length, 1);
+  const before = s.effects[0].age;
+  step(s, 1 / 60);
+  assert.ok(s.effects[0].age > before);
+  assert.deepStrictEqual(s.events, []);
+});
+
+test('restart vuelve a la pantalla 1 con 50 ladrillos', () => {
+  const s = clearedState();
+  nextScreen(s);
+  const r = restart();
+  assert.strictEqual(r.screen, 1);
+  assert.strictEqual(r.bricks.length, 50);
+});
+
+test('nextScreen con 3 pelotas deja una sola pegada a la paleta', () => {
+  const s = clearedState();
+  s.balls = [
+    { x: 100, y: 100, vx: 10, vy: -10 },
+    { x: 200, y: 100, vx: 10, vy: -10 },
+    { x: 300, y: 100, vx: 10, vy: -10 },
+  ];
+  nextScreen(s);
+  assert.strictEqual(s.balls.length, 1);
+  assert.deepStrictEqual(s.balls[0], { x: s.paddle.x + 54, y: 552, vx: 0, vy: 0 });
+});
+
+test('nextScreen apaga los temporizadores y devuelve la paleta a 108 px con su centro', () => {
+  const s = clearedState();
+  s.timers = { wide: 5, slow: 3 };
+  s.paddle.x = 300; // centro con paleta ancha: 300 + 81 = 381
+  nextScreen(s);
+  assert.deepStrictEqual(s.timers, { wide: 0, slow: 0 });
+  assert.strictEqual(paddleWidth(s), 108);
+  assert.strictEqual(s.paddle.x + 54, 381);
+});
+
+test('nextScreen borra las cápsulas', () => {
+  const s = clearedState();
+  s.powerups = [{ type: 'wide', x: 100, y: 100 }]; // por ejemplo, agregada a mano
+  nextScreen(s);
+  assert.deepStrictEqual(s.powerups, []);
+});
+
+test('al entrar en cleared se borran las cápsulas, aunque el último ladrillo soltara una', () => {
+  const s = lastBrickState(); // rng = () => 0: el ladrillo suelta cápsula
+  s.powerups = [{ type: 'slow', x: 10, y: 10 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'cleared');
+  assert.deepStrictEqual(s.powerups, []);
+});
+
+test('en cleared los temporizadores no bajan y las cápsulas siguen borradas', () => {
+  const s = clearedState();
+  s.timers = { wide: 5, slow: 3 };
+  s.powerups = [{ type: 'wide', x: 10, y: 10 }];
+  step(s, 1 / 60);
+  assert.deepStrictEqual(s.timers, { wide: 5, slow: 3 });
+  assert.deepStrictEqual(s.powerups, []);
+});
+
+test('una vida extra atrapada en el mismo paso que el último ladrillo cuenta', () => {
+  const s = lastBrickState();
+  s.rng = () => 0.99;
+  s.lives = 2;
+  // cápsula de vida justo sobre la paleta
+  s.powerups = [{ type: 'life', x: s.paddle.x + 10, y: CONFIG.paddle.y - 5 }];
+  step(s, 1 / 60);
+  assert.strictEqual(s.phase, 'cleared');
+  assert.strictEqual(s.lives, 3);
+});
+
+test('resetPowerups deja el estado de power-ups limpio', () => {
+  const s = createState();
+  s.timers = { wide: 4, slow: 4 };
+  s.powerups = [{ type: 'slow', x: 1, y: 1 }];
+  s.balls.push({ x: 1, y: 1, vx: 1, vy: 1 });
+  resetPowerups(s);
+  assert.strictEqual(s.balls.length, 1);
+  assert.deepStrictEqual(s.powerups, []);
+  assert.deepStrictEqual(s.timers, { wide: 0, slow: 0 });
 });
 
 console.log(`\n${passed} pruebas pasaron`);

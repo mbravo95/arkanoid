@@ -289,6 +289,10 @@ function paddleCanMove() {
   return state.phase === 'start' || state.phase === 'ready' || state.phase === 'playing';
 }
 
+function isCleared() {
+  return state.phase === 'cleared';
+}
+
 function isFinished() {
   return state.phase === 'won' || state.phase === 'lost';
 }
@@ -308,9 +312,11 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Space') {
     event.preventDefault(); // evita que la página haga scroll
     if (isFinished()) state = restart();
+    else if (isCleared()) nextScreen(state);
     else launch(state);
   } else if (event.code === 'Enter') {
     if (isFinished()) state = restart();
+    else if (isCleared()) nextScreen(state);
   } else if (event.code === 'KeyP') {
     togglePause();
   } else if (event.code === 'KeyM') {
@@ -334,7 +340,10 @@ canvas.addEventListener('mousemove', (event) => {
   movePaddle(state, mouseX - paddleWidth(state) / 2 - state.paddle.x);
 });
 
-canvas.addEventListener('click', () => launch(state));
+canvas.addEventListener('click', () => {
+  if (isCleared()) nextScreen(state);
+  else launch(state);
+});
 
 // --- Bucle ---
 

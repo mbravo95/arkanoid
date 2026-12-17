@@ -99,7 +99,8 @@ function createBricks(mapIndex = 0) {
 function createState() {
   const paddleX = (CONFIG.width - CONFIG.paddle.w) / 2;
   return {
-    phase: 'start', // 'start' | 'ready' | 'playing' | 'paused' | 'won' | 'lost'
+    phase: 'start', // 'start' | 'ready' | 'playing' | 'paused' | 'cleared' | 'won' | 'lost'
+    screen: 1, // pantalla (mapa) actual, 1 a CONFIG.maps.length; sube con nextScreen
     score: 0,
     lives: CONFIG.lives,
     paddle: { x: paddleX },
@@ -386,8 +387,8 @@ function updatePowerups(state, dt) {
   });
 }
 
-// Victoria: no queda ningún ladrillo vivo.
-function hasWon(state) {
+// Pantalla completa: no queda ningún ladrillo vivo.
+function hasClearedScreen(state) {
   return state.bricks.every((b) => !b.alive);
 }
 
@@ -433,6 +434,31 @@ function collidePaddle(state, ball) {
   return true;
 }
 
+// Limpia los power-ups: borra cápsulas y temporizadores, devuelve la paleta a su
+// ancho normal (conservando su centro) y deja una sola pelota pegada a la paleta.
+// La usan la pérdida de una vida y el cambio de pantalla.
+function resetPowerups(state) {
+  const oldW = paddleWidth(state);
+  state.powerups = [];
+  state.timers = { wide: 0, slow: 0 };
+  resizePaddle(state, oldW);
+  state.balls = [{ x: 0, y: 0, vx: 0, vy: 0 }];
+  attachBall(state);
+}
+
+// Carga la pantalla siguiente (solo en fase 'cleared'): mapa nuevo, nivel 1, sin
+// efectos ni power-ups y la pelota pegada a la paleta. Conserva puntaje, vidas y
+// el centro de la paleta.
+function nextScreen(state) {
+  if (state.phase !== 'cleared') return;
+  state.screen += 1;
+  state.bricks = createBricks(state.screen - 1);
+  state.effects = [];
+  state.level = 1;
+  resetPowerups(state);
+  state.phase = 'ready';
+}
+
 // Acción de Espacio o clic: start -> ready, y ready -> playing (lanza la pelota
 // hacia arriba, launchAngleDeg a la derecha de la vertical). Otras fases: nada.
 function launch(state) {
@@ -449,7 +475,7 @@ function launch(state) {
   }
 }
 
-// Partida nueva (puntaje 0, 3 vidas, 50 ladrillos) lista para lanzar.
+// Partida nueva (pantalla 1, puntaje 0, 3 vidas, 50 ladrillos) lista para lanzar.
 function restart() {
   const state = createState();
   state.phase = 'ready';
@@ -458,7 +484,7 @@ function restart() {
 
 // Avanza la simulación dt segundos. Solo se mueve la pelota en 'playing';
 // en 'start' y 'ready' la pelota acompaña a la paleta; en el resto no pasa nada.
-// Los efectos de destrucción envejecen en 'ready', 'playing', 'won' y 'lost',
+// Los efectos de destrucción envejecen en 'ready', 'playing', 'cleared', 'won' y 'lost',
 // y quedan congelados en 'paused'.
 function step(state, dt) {
   state.events = []; // game.js lee los eventos de este paso después de llamar a step
@@ -476,7 +502,7 @@ function step(state, dt) {
     attachBall(state);
     return;
   }
-  if (state.phase === 'won' || state.phase === 'lost') state.powerups = [];
+  if (state.phase === 'cleared' || state.phase === 'won' || state.phase === 'lost') state.powerups = [];
   if (state.phase !== 'playing') return;
 
   updateTimers(state, t);
@@ -495,19 +521,14 @@ function step(state, dt) {
   updatePowerups(state, t);
   state.balls = state.balls.filter((b) => !isBallLost(b));
 
-  if (hasWon(state)) {
-    state.phase = 'won';
+  if (hasClearedScreen(state)) {
+    state.phase = state.screen < CONFIG.maps.length ? 'cleared' : 'won';
     state.powerups = [];
   } else if (state.balls.length === 0) {
     state.lives -= 1;
     if (state.lives > 0) {
       state.phase = 'ready';
-      state.powerups = [];
-      const oldW = paddleWidth(state);
-      state.timers = { wide: 0, slow: 0 };
-      resizePaddle(state, oldW);
-      state.balls = [{ x: 0, y: 0, vx: 0, vy: 0 }];
-      attachBall(state);
+      resetPowerups(state);
     } else {
       state.phase = 'lost';
       state.powerups = [];
@@ -531,7 +552,7 @@ function updateHighScore(current, score) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
-    ballTouchesBrick, collideBricks, createBricks, hasWon, attachBall, collidePaddle,
+    ballTouchesBrick, collideBricks, createBricks, hasClearedScreen, nextScreen, resetPowerups, attachBall, collidePaddle,
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
     levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
