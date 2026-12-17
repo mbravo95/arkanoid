@@ -201,14 +201,18 @@ function formatMultiplier(m) {
   return String(m).replace('.', ',');
 }
 
-// Franja fina arriba del HUD: nivel de dificultad a la izquierda y estado del
-// sonido a la derecha. Queda por encima de la fila principal (y = 30) y de los ladrillos.
+// Franja fina arriba del HUD: pantalla, nivel de dificultad y efectos activos a la
+// izquierda, y estado del sonido a la derecha. Queda por encima de la fila principal (y = 30) y de los ladrillos.
 function drawStatusBar(s) {
   const opts = { size: 13, color: COLORS.textDim };
-  drawText(`Nivel ${s.level} ×${formatMultiplier(levelMultiplier(s))}`, 20, 9, { ...opts, align: 'left' });
-  // Efectos activos a la derecha del nivel, con los segundos restantes (hacia arriba).
-  ctx.font = `700 13px ${FONT}`;
-  let x = 20 + ctx.measureText(`Nivel ${s.level} ×${formatMultiplier(levelMultiplier(s))}`.toUpperCase()).width + 24;
+  // Pantalla y nivel, uno a la derecha del otro; los efectos siguen a la derecha del nivel.
+  let x = 20;
+  for (const text of [`Pantalla ${s.screen}/${CONFIG.maps.length}`, `Nivel ${s.level} ×${formatMultiplier(levelMultiplier(s))}`]) {
+    drawText(text, x, 9, { ...opts, align: 'left' });
+    ctx.font = `700 13px ${FONT}`;
+    x += ctx.measureText(text.toUpperCase()).width + 24;
+  }
+  // Efectos activos, con los segundos restantes (hacia arriba).
   for (const [key, label] of [['wide', 'Ancha'], ['slow', 'Lenta']]) {
     if (s.timers[key] <= 0) continue;
     const text = `${label} ${Math.ceil(s.timers[key])}s`;
@@ -253,6 +257,9 @@ function drawPhaseScreen(s) {
       break;
     case 'paused':
       drawOverlay('Pausa', ['P para continuar']);
+      break;
+    case 'cleared':
+      drawOverlay(`Pantalla ${s.screen} completa`, ['Espacio, Enter o clic para continuar']);
       break;
     case 'won':
       drawOverlay('¡Ganaste!', [`Puntaje: ${s.score}`, 'Espacio o Enter para jugar de nuevo']);
