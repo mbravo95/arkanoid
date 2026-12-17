@@ -394,6 +394,7 @@ test('restart: estado nuevo en ready con puntaje 0, 3 vidas y 50 ladrillos', () 
 
 test('partida completa simulada: la pelota lanzada rebota sin romper reglas', () => {
   const s = restart();
+  s.rng = () => 0.99; // sin cápsulas: la velocidad debe ser siempre la del nivel
   launch(s);
   for (let i = 0; i < 600 && s.phase === 'playing'; i++) {
     // la paleta sigue a la pelota para que no se pierda
@@ -598,7 +599,7 @@ test('restart: borra los efectos de la partida anterior', () => {
 
 test('levelForBroken: límites de cada nivel', () => {
   const casos = [[0, 1], [9, 1], [10, 2], [19, 2], [20, 3], [34, 3], [35, 4], [50, 4]];
-  for (const [broken, level] of casos) assert.strictEqual(levelForBroken(broken), level, `broken=${broken}`);
+  for (const [broken, level] of casos) assert.strictEqual(levelForBroken(broken, 50), level, `broken=${broken}`);
 });
 
 test('levelSpeed y levelMultiplier devuelven los valores de la tabla', () => {
@@ -674,7 +675,7 @@ function stateBreaking(broken, speed) {
   s.phase = 'playing';
   const target = brickAt(s, 9, 4);
   s.bricks.filter((b) => b !== target).slice(0, broken).forEach((b) => { b.alive = false; });
-  s.level = levelForBroken(broken);
+  s.level = levelForBroken(broken, 50);
   const a = (30 * Math.PI) / 180;
   s.balls = [{ x: target.x + target.w / 2, y: target.y + target.h + 6, vx: speed * Math.sin(a), vy: -speed * Math.cos(a) }];
   return s;
@@ -699,7 +700,7 @@ test('el ladrillo que provoca la subida puntúa con el multiplicador anterior', 
 test('el nivel sube a 3 con 20 y a 4 con 35 ladrillos rotos', () => {
   [[19, 3, 500], [34, 4, 540]].forEach(([broken, level, speed]) => {
     const s = stateBreaking(broken, 460);
-    s.level = levelForBroken(broken);
+    s.level = levelForBroken(broken, 50);
     collideBricks(s, s.balls[0]);
     assert.strictEqual(s.level, level);
     near(Math.hypot(s.balls[0].vx, s.balls[0].vy), speed, 1e-6);
@@ -1234,6 +1235,39 @@ test('los huecos no generan ladrillo y cada ladrillo conserva fila y puntos', ()
       });
     });
   });
+});
+
+// --- Spec 05, paso 2: umbrales de dificultad por porcentaje ---
+
+test('levelForBroken con 30, 25 y 34 ladrillos', () => {
+  const tabla = { 30: [6, 12, 21], 25: [5, 10, 18], 34: [7, 14, 24] };
+  for (const [total, [n2, n3, n4]] of Object.entries(tabla)) {
+    const t = Number(total);
+    const casos = [[0, 1], [n2 - 1, 1], [n2, 2], [n3 - 1, 2], [n3, 3], [n4 - 1, 3], [n4, 4], [t, 4]];
+    for (const [broken, level] of casos) {
+      assert.strictEqual(levelForBroken(broken, t), level, `total=${t} broken=${broken}`);
+    }
+  }
+});
+
+test('en cada mapa los umbrales 2, 3 y 4 son crecientes y menores que el total', () => {
+  CONFIG.maps.forEach((_, i) => {
+    const total = createBricks(i).length;
+    const umbrales = CONFIG.difficulty.slice(1).map((d) => Math.ceil((total * d.minPercent) / 100));
+    assert.ok(umbrales[0] > 0 && umbrales[0] < umbrales[1] && umbrales[1] < umbrales[2] && umbrales[2] < total, `mapa ${i + 1}`);
+  });
+});
+
+test('updateLevel usa el total de ladrillos del mapa actual', () => {
+  const s = createState();
+  s.phase = 'playing';
+  s.bricks = createBricks(2); // ajedrez, 25 ladrillos: nivel 2 con 5 rotos
+  s.bricks.slice(0, 4).forEach((b) => { b.alive = false; });
+  const b = s.bricks[4];
+  s.balls = [{ x: b.x + b.w / 2, y: b.y + b.h + 6, vx: 0, vy: -420 }];
+  s.rng = () => 0.99;
+  step(s, 1 / 60);
+  assert.strictEqual(s.level, 2);
 });
 
 console.log(`\n${passed} pruebas pasaron`);

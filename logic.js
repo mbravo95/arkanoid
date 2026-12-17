@@ -44,12 +44,12 @@ const CONFIG = {
   ],
   // Efecto de destrucción de un ladrillo: recorre `frames` cuadros de la hoja en `duration` s.
   effects: { duration: 0.4, frames: 6 },
-  // Niveles de dificultad. `minBroken` es la cantidad de ladrillos rotos desde la cual rige el nivel.
+  // Niveles de dificultad. `minPercent` es el porcentaje de ladrillos rotos del mapa desde el cual rige el nivel.
   difficulty: [
-    { minBroken: 0, speed: 420, multiplier: 1 }, // nivel 1 (igual que SPEC 01)
-    { minBroken: 10, speed: 460, multiplier: 1.5 }, // nivel 2
-    { minBroken: 20, speed: 500, multiplier: 2 }, // nivel 3
-    { minBroken: 35, speed: 540, multiplier: 3 }, // nivel 4
+    { minPercent: 0, speed: 420, multiplier: 1 }, // nivel 1 (igual que SPEC 01)
+    { minPercent: 20, speed: 460, multiplier: 1.5 }, // nivel 2
+    { minPercent: 40, speed: 500, multiplier: 2 }, // nivel 3
+    { minPercent: 70, speed: 540, multiplier: 3 }, // nivel 4
   ],
   // Power-ups: cápsulas que caen de los ladrillos rotos.
   powerups: {
@@ -121,11 +121,12 @@ function createState() {
   };
 }
 
-// Nivel de dificultad (1 a 4) para una cantidad de ladrillos rotos.
-function levelForBroken(broken) {
+// Nivel de dificultad (1 a 4) para una cantidad de ladrillos rotos de un mapa de `total`.
+// El umbral es ceil(total × minPercent / 100), con aritmética entera.
+function levelForBroken(broken, total) {
   let level = 1;
   CONFIG.difficulty.forEach((d, i) => {
-    if (broken >= d.minBroken) level = i + 1;
+    if (broken >= Math.ceil((total * d.minPercent) / 100)) level = i + 1;
   });
   return level;
 }
@@ -257,7 +258,7 @@ function collideBricks(state, ball) {
 // El nivel nunca baja.
 function updateLevel(state) {
   const broken = state.bricks.filter((b) => !b.alive).length;
-  const level = levelForBroken(broken);
+  const level = levelForBroken(broken, state.bricks.length);
   if (level <= state.level) return;
   state.level = level;
   for (const ball of state.balls) {
