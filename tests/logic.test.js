@@ -3,7 +3,7 @@
 
 const assert = require('node:assert');
 const {
-  CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
+  CONFIG, createState, createBricks, movePaddle, bounceVelocity, bounceWalls, isBallLost,
   ballTouchesBrick, collideBricks, hasWon, launch, restart, step,
   parseHighScore, updateHighScore,
   createBrickEffect, updateEffects, effectFrame,
@@ -1188,6 +1188,52 @@ test('subir de nivel reescala todas las pelotas en vuelo', () => {
   step(s, 1 / 60);
   assert.strictEqual(s.level, 2);
   for (const ball of s.balls) near(Math.hypot(ball.vx, ball.vy), 460, 1e-6);
+});
+
+// --- Spec 05, paso 1: mapas de ladrillos ---
+
+test('el mapa 1 da 50 ladrillos con la grilla de siempre', () => {
+  const b = createBricks(0);
+  assert.strictEqual(b.length, 50);
+  b.forEach((br, i) => {
+    const col = i % 10;
+    const row = Math.floor(i / 10);
+    const { w, h, gap, offsetX, offsetTop } = CONFIG.bricks;
+    assert.deepStrictEqual(br, {
+      col, row, x: offsetX + col * (w + gap), y: offsetTop + row * (h + gap),
+      w, h, alive: true, points: CONFIG.rowPoints[row],
+    });
+  });
+});
+
+test('los mapas 2, 3 y 4 dan 30, 25 y 34 ladrillos', () => {
+  assert.deepStrictEqual([1, 2, 3].map((i) => createBricks(i).length), [30, 25, 34]);
+});
+
+test('todos los mapas tienen 5 filas de 10 caracteres con solo # y .', () => {
+  assert.ok(CONFIG.maps.length >= 4);
+  for (const map of CONFIG.maps) {
+    assert.strictEqual(map.length, 5);
+    for (const row of map) assert.match(row, /^[#.]{10}$/);
+  }
+});
+
+test('en la pantalla 2 la fila 0 tiene ladrillos solo en las columnas 4 y 5', () => {
+  const cols = createBricks(1).filter((b) => b.row === 0).map((b) => b.col);
+  assert.deepStrictEqual(cols, [4, 5]);
+});
+
+test('los huecos no generan ladrillo y cada ladrillo conserva fila y puntos', () => {
+  CONFIG.maps.forEach((map, i) => {
+    const bricks = createBricks(i);
+    map.forEach((line, row) => {
+      [...line].forEach((ch, col) => {
+        const b = bricks.find((x) => x.col === col && x.row === row);
+        assert.strictEqual(Boolean(b), ch === '#');
+        if (b) assert.strictEqual(b.points, CONFIG.rowPoints[row]);
+      });
+    });
+  });
 });
 
 console.log(`\n${passed} pruebas pasaron`);

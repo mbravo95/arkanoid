@@ -11,6 +11,37 @@ const CONFIG = {
   // Ladrillo de 64×32 (sprite de 32×16 a escala 2×). 10×64 + 9×6 = 694 px, centrados: (800 − 694) / 2 = 53.
   bricks: { cols: 10, rows: 5, w: 64, h: 32, gap: 6, offsetX: 53, offsetTop: 60 },
   rowPoints: [50, 40, 30, 20, 10], // fila 0 (arriba) a fila 4
+  // Mapas de ladrillos: 5 filas de 10 caracteres. `#` es un ladrillo y `.` un hueco.
+  maps: [
+    [ // pantalla 1: rectángulo, 50 ladrillos
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+    ],
+    [ // pantalla 2: pirámide, 30 ladrillos
+      '....##....',
+      '...####...',
+      '..######..',
+      '.########.',
+      '##########',
+    ],
+    [ // pantalla 3: tablero de ajedrez, 25 ladrillos
+      '#.#.#.#.#.',
+      '.#.#.#.#.#',
+      '#.#.#.#.#.',
+      '.#.#.#.#.#',
+      '#.#.#.#.#.',
+    ],
+    [ // pantalla 4: columnas con canales abiertos abajo, 34 ladrillos
+      '##########',
+      '#.##..##.#',
+      '#.##..##.#',
+      '#.##..##.#',
+      '#.##..##.#',
+    ],
+  ],
   // Efecto de destrucción de un ladrillo: recorre `frames` cuadros de la hoja en `duration` s.
   effects: { duration: 0.4, frames: 6 },
   // Niveles de dificultad. `minBroken` es la cantidad de ladrillos rotos desde la cual rige el nivel.
@@ -43,11 +74,13 @@ const CONFIG = {
   maxDt: 1 / 30, // tope del paso de tiempo para evitar que la pelota atraviese ladrillos
 };
 
-function createBricks() {
+function createBricks(mapIndex = 0) {
   const { cols, rows, w, h, gap, offsetX, offsetTop } = CONFIG.bricks;
+  const map = CONFIG.maps[mapIndex];
   const bricks = [];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
+      if (map[row][col] !== '#') continue;
       bricks.push({
         col,
         row,
@@ -78,7 +111,7 @@ function createState() {
         vy: 0,
       },
     ],
-    bricks: createBricks(),
+    bricks: createBricks(0),
     effects: [], // efectos de destrucción en curso: { row, x, y, age }
     level: 1, // nivel de dificultad (1 a 4), derivado de los ladrillos rotos; nunca baja
     events: [], // eventos del último paso: { type: 'bounce' | 'break' | 'levelup' }
@@ -497,7 +530,7 @@ function updateHighScore(current, score) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     CONFIG, createState, movePaddle, bounceVelocity, bounceWalls, isBallLost,
-    ballTouchesBrick, collideBricks, hasWon, attachBall, collidePaddle,
+    ballTouchesBrick, collideBricks, createBricks, hasWon, attachBall, collidePaddle,
     launch, restart, step, parseHighScore, updateHighScore,
     createBrickEffect, updateEffects, effectFrame,
     levelForBroken, levelSpeed, levelMultiplier, paddleWidth, ballSpeed,
